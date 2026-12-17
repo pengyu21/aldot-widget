@@ -148,6 +148,7 @@ fun HomeScreen(
                 Hero(
                     data = snapshot.data,
                     pill = HomeText.dataPill(snapshot.data, period, snapshot.remainDays),
+                    tethering = HomeText.tetheringPill(snapshot.tethering),
                     status = status,
                     onRefresh = onRefresh,
                     onOpenSettings = onOpenSettings,
@@ -258,6 +259,7 @@ private const val MAX_HERO_FONT_SCALE = 1.15f
 private fun Hero(
     data: Quota?,
     pill: String?,
+    tethering: String? = null,
     status: HomeStatus,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -315,6 +317,17 @@ private fun Hero(
                             // 흰 글자가 잘 읽히도록 밝은 바탕 대신 살짝 어두운 바탕 (대비 6.3:1 이상)
                             .background(Color.Black.copy(alpha = 0.14f))
                             .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                }
+                // 테더링(데이터 함께쓰기) 한도가 있는 요금제에만 계기판 아래 한 줄 더
+                if (tethering != null) {
+                    Text(
+                        tethering, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OnAccentSub, textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.10f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
             }

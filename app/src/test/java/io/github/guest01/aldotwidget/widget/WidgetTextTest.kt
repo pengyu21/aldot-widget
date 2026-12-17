@@ -2,7 +2,9 @@ package io.github.guest01.aldotwidget.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.github.guest01.aldotwidget.data.Quota
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -34,6 +36,15 @@ class WidgetTextTest {
     fun `용량은 숫자와 단위로 나눈다`() {
         assertEquals("5.7" to "GB", WidgetText.splitUnit("5.7 GB"))
         assertEquals("-" to "", WidgetText.splitUnit("-"))
+    }
+
+    @Test
+    fun `테더링 잔량은 한 줄로, 한도가 없으면 null`() {
+        assertEquals("테더링 15.5 GB", WidgetText.tethering(Quota(total = 16252928, used = 0)))
+        assertEquals("테더링 4.5 GB", WidgetText.tethering(Quota(total = 5L * 1024 * 1024, used = 512L * 1024)))
+        // 다 쓴 테더링은 0으로 보여 준다
+        assertEquals("테더링 0 KB", WidgetText.tethering(Quota(total = 1000, used = 1000)))
+        assertNull(WidgetText.tethering(null))
     }
 
     @Test

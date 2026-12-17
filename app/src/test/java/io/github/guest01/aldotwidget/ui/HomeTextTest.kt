@@ -78,6 +78,13 @@ class HomeTextTest {
     }
 
     @Test
+    fun `테더링 잔량 안내, 한도가 없으면 null`() {
+        assertEquals("테더링 15.5 GB 남음", HomeText.tetheringPill(Quota(total = 16252928, used = 0)))
+        assertEquals("테더링 4.5 GB 남음", HomeText.tetheringPill(Quota(total = 5L * 1024 * 1024, used = 512L * 1024)))
+        assertNull(HomeText.tetheringPill(null))
+    }
+
+    @Test
     fun `하루 양은 짧게`() {
         assertEquals("0.2 GB", HomeText.dailyAmount(5L * 1024 * 1024 / 28 + 30_000))
         assertEquals("85 MB", HomeText.dailyAmount(85L * 1024 + 300))

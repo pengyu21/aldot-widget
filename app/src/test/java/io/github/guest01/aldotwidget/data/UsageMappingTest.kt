@@ -64,6 +64,59 @@ class UsageMappingTest {
 
         // 기본 1000 + 이월 500만 남는다
         assertEquals(Quota(total = 1500, used = 150), snapshot.data)
+        // 테더링·핫스팟으로 이름 붙은 항목은 따로 모인다 (QoS는 여기서도 뺀다)
+        assertEquals(Quota(total = 1310, used = 71), snapshot.tethering)
+    }
+
+    @Test
+    fun `테더링 항목은 기본 데이터와 따로 테더링 잔량이 된다`() {
+        // 2026-12-17 A모바일 회선의 실제 응답 모양 (기본 139.4 GB, 테더링 15.5 GB)
+        val json = """
+            {"useDataList":[
+              {"order":1,"itemName":"월 기본 제공 데이터","alloValue":"146178048","useValue":"60502816"},
+              {"order":2,"itemName":"테더링 (데이터 함께쓰기)","alloValue":"16252928","useValue":"0"}
+            ]}
+        """.trimIndent()
+        val snapshot = AldotJson.decodeFromString<RealTimeResponse>(json).toSnapshot(line, Instant.EPOCH)
+
+        // 기본 데이터는 테더링을 빼고 그대로, 테더링은 따로
+        assertEquals(Quota(total = 146178048, used = 60502816), snapshot.data)
+        assertEquals(Quota(total = 16252928, used = 0), snapshot.tethering)
+        assertEquals("15.5 GB", UsageFormat.dataKb(snapshot.tethering!!.remaining))
+    }
+
+    @Test
+    fun `테더링 항목이 없는 요금제는 테더링 잔량이 null`() {
+        val snapshot = AldotJson.decodeFromString<RealTimeResponse>(sample).toSnapshot(line, Instant.EPOCH)
+
+        assertNull(snapshot.tethering)
+    }
+
+    @Test
+    fun `테더링 항목은 띄어쓰기나 대소문자가 달라도 찾는다`() {
+        val json = """
+            {"useDataList":[
+              {"order":1,"itemName":"월 기본 제공 데이터","alloValue":"1000","useValue":"100"},
+              {"order":2,"itemName":"Hot Spot 데 터 링","alloValue":"100","useValue":"10"},
+              {"order":3,"itemName":"데이터 함께쓰기","alloValue":"200","useValue":"20"}
+            ]}
+        """.trimIndent()
+        val snapshot = AldotJson.decodeFromString<RealTimeResponse>(json).toSnapshot(line, Instant.EPOCH)
+
+        assertEquals(Quota(total = 1000, used = 100), snapshot.data)
+        assertEquals(Quota(total = 300, used = 30), snapshot.tethering)
+    }
+
+    @Test
+    fun `선불 회선의 테더링도 바이트를 KB로 바꾼다`() {
+        val json = """{"useDataList":[
+            {"order":1,"alloValue":"2147483648","useValue":"1073741824"},
+            {"order":2,"itemName":"테더링","alloValue":"1048576000","useValue":"104857600"}]}"""
+        val snapshot = AldotJson.decodeFromString<RealTimeResponse>(json)
+            .toSnapshot(line.copy(prepaid = true), Instant.EPOCH)
+
+        assertEquals(Quota(total = 2L * 1024 * 1024, used = 1024L * 1024), snapshot.data)
+        assertEquals(Quota(total = 1024000, used = 102400), snapshot.tethering)
     }
 
     @Test

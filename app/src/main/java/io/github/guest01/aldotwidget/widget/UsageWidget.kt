@@ -267,8 +267,10 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val data = snapshot.data
+        val tethering = snapshot.tethering
         val ratio = data?.remainingRatio ?: 0f
-        Ring(ratio = ratio, size = minOf(64.dp, size.height - CONTENT_PADDING * 2), stroke = 7.dp) {
+        // 테더링 줄이 하나 더 들어가면 오른쪽 글자 자리가 좁아서, 고리를 조금 작게 그려 그만큼을 내준다
+        Ring(ratio = ratio, size = minOf(if (tethering != null) 56.dp else 64.dp, size.height - CONTENT_PADDING * 2), stroke = 7.dp) {
             Text("${(ratio * 100).roundToInt()}%", style = valueStyle(13))
         }
         Spacer(GlanceModifier.width(12.dp))
@@ -281,10 +283,18 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
                 // 그래서 단위는 작게 따로 쓰고, 숫자가 다섯 글자 이상(100.7)이면 숫자도 한 단계 줄인다.
                 val (number, unit) = WidgetText.splitUnit(UsageFormat.dataKb(data.remaining))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(number, style = valueStyle(if (number.length >= 5) 18 else 20), maxLines = 1)
+                    // 네 줄(데이터·테더링·상태)이 되는 2×1에서는 큰 숫자를 한 단계 줄여야 맨 아래 상태 줄이 잘리지 않는다
+                    Text(
+                        number,
+                        style = valueStyle(if (number.length >= 5 || tethering != null) 18 else 20),
+                        maxLines = 1,
+                    )
                     Text(" $unit", style = valueStyle(13), maxLines = 1, modifier = GlanceModifier.padding(bottom = 2.dp))
                 }
             }
+            // 테더링 한도가 있는 요금제에만 한 줄 더 (기본 데이터와 따로 관리되는 양이라 따로 보여 준다)
+            val tetheringText = WidgetText.tethering(tethering)
+            if (tetheringText != null) Text(tetheringText, style = subStyle(10), maxLines = 1)
             StatusLine(status, status.compact)
         }
     }
@@ -321,6 +331,10 @@ private fun Square(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) 
             SmallQuotaLine("음성", snapshot.voice, UsageFormat::voiceMinutes)
             Spacer(GlanceModifier.height(4.dp))
             SmallQuotaLine("문자", snapshot.sms, UsageFormat::smsCount)
+            if (snapshot.tethering != null) {
+                Spacer(GlanceModifier.height(4.dp))
+                SmallQuotaLine("테더링", snapshot.tethering, UsageFormat::dataKb)
+            }
         }
         Spacer(GlanceModifier.defaultWeight())
         StatusLine(status)
@@ -332,8 +346,13 @@ private fun Square(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) 
 private fun Wide(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) {
     Column(GlanceModifier.fillMaxSize().padding(CONTENT_PADDING)) {
         Row(GlanceModifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(snapshot.partnerName ?: "알닷", style = subStyle(12), maxLines = 1)
-            Spacer(GlanceModifier.width(8.dp))
+            Text(snapshot.partnerName ?: "알닷", style = subStyle(12), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+            // 넓은 위젯은 막대 세 줄에 테더링 막대까지 넣으면 세로가 모자라서, 위쪽 줄에 글자로 둔다
+            val tetheringText = WidgetText.tethering(snapshot.tethering)
+            if (tetheringText != null) {
+                Text(tetheringText, style = subStyle(11), maxLines = 1)
+                Spacer(GlanceModifier.width(8.dp))
+            }
             StatusLine(status)
         }
         // 남는 높이는 가운데에 두어 막대들이 아래 여백(16dp)에 붙게 한다

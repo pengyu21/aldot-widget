@@ -24,6 +24,8 @@ fun sampleSnapshot(fetchedAt: Instant = Instant.now(), zone: ZoneId = ZoneId.sys
         periodEnd = apiDate.format(today),
         remainDays = ChronoUnit.DAYS.between(today, end).toInt(),
         data = Quota(total = 15L * 1024 * 1024, used = 9L * 1024 * 1024 + 300 * 1024),
+        // 테더링 한도가 있는 요금제를 예로 보여 준다 (위젯·앱 미리보기)
+        tethering = Quota(total = 5L * 1024 * 1024, used = 512L * 1024),
         voice = Quota(total = 300L * 60, used = 87L * 60 + 25),
         sms = Quota(total = 100, used = 12),
         fetchedAt = fetchedAt,

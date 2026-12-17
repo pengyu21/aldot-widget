@@ -3,6 +3,7 @@ package io.github.guest01.aldotwidget.ui.main
 import io.github.guest01.aldotwidget.data.Line
 import io.github.guest01.aldotwidget.data.Quota
 import io.github.guest01.aldotwidget.data.RefreshPolicy
+import io.github.guest01.aldotwidget.data.UsageFormat
 import io.github.guest01.aldotwidget.data.UsageSnapshot
 import io.github.guest01.aldotwidget.ui.MainUiState
 import java.time.Instant
@@ -102,6 +103,12 @@ internal object HomeText {
         kb >= KB_PER_MB -> "${kb / KB_PER_MB} MB"
         else -> "$kb KB"
     }
+
+    /**
+     * 계기판 아래 테더링(데이터 함께쓰기) 잔량. 예: "테더링 15.5 GB 남음"
+     * 요금제에 테더링 한도가 없으면 null (그 줄을 그리지 않는다)
+     */
+    fun tetheringPill(tethering: Quota?): String? = tethering?.let { "테더링 ${UsageFormat.dataKb(it.remaining)} 남음" }
 
     /** 음성은 분 단위만 (초는 버린다). 예: 12755초 → "212" */
     fun voiceMinutes(seconds: Long) = "${seconds / 60}"

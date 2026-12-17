@@ -2,6 +2,8 @@ package io.github.guest01.aldotwidget.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.github.guest01.aldotwidget.data.Quota
+import io.github.guest01.aldotwidget.data.UsageFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -63,6 +65,12 @@ internal object WidgetText {
             else -> dateFormat.format(at)
         }
     }
+
+    /**
+     * 테더링(데이터 함께쓰기) 잔량을 한 줄로. 예: "테더링 15.5 GB"
+     * 요금제에 테더링 한도가 없는 응답이면 null (그 줄을 아예 그리지 않는다)
+     */
+    fun tethering(quota: Quota?): String? = quota?.let { "테더링 ${UsageFormat.dataKb(it.remaining)}" }
 
     /** 회선 끝자리를 앞에 붙인다. 예: ("34**", "20:08 기준") → "34** · 20:08 기준" */
     fun withTag(tag: String?, text: String) = if (tag.isNullOrEmpty()) text else "$tag · $text"
