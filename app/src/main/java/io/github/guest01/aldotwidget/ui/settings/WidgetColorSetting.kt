@@ -93,7 +93,7 @@ internal fun WidgetColorSetting(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Chip(selected = WidgetColor.isAuto(current), label = "자동", onClick = { onSelect(WidgetColor.AUTO) }) {
+            ColorChip(selected = WidgetColor.isAuto(current), label = "자동", onClick = { onSelect(WidgetColor.AUTO) }) {
                 Box(
                     Modifier
                         .size(24.dp)
@@ -102,7 +102,7 @@ internal fun WidgetColorSetting(
                 )
             }
             WidgetColor.Preset.entries.forEach { preset ->
-                Chip(
+                ColorChip(
                     selected = current == preset.value,
                     label = preset.label,
                     onClick = { onSelect(preset.value) },
@@ -111,7 +111,7 @@ internal fun WidgetColorSetting(
                 }
             }
             if (custom != null) {
-                Chip(selected = true, label = "직접 고른 색 $custom", onClick = {}) {
+                ColorChip(selected = true, label = "직접 고른 색 $custom", onClick = {}) {
                     Box(Modifier.size(24.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(custom))))
                 }
             }
@@ -131,8 +131,9 @@ internal fun WidgetColorSetting(
     }
 
     if (showHexDialog) {
-        HexDialog(
+        HexColorDialog(
             title = "$title 직접 입력",
+            hint = "위젯에 쓸 색을 #RRGGBB 형식으로 적어 주세요. 예: #1B64DA",
             initial = current,
             onDismiss = { showHexDialog = false },
             onConfirm = {
@@ -145,7 +146,7 @@ internal fun WidgetColorSetting(
 
 /** 색 동그라미 하나. 고른 것은 바깥에 테마 색 고리를 둘러서 색만으로 구분하지 않게 한다 */
 @Composable
-private fun Chip(
+internal fun ColorChip(
     selected: Boolean,
     label: String,
     onClick: () -> Unit,
@@ -175,9 +176,15 @@ private fun Chip(
     }
 }
 
-/** #RRGGBB를 직접 넣는 창. 형식이 맞을 때만 확인할 수 있다 */
+/** #RRGGBB를 직접 넣는 창. 형식이 맞을 때만 확인할 수 있다 (위젯 배경색·글씨색과 테마 색이 함께 쓴다) */
 @Composable
-private fun HexDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+internal fun HexColorDialog(
+    title: String,
+    initial: String,
+    hint: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
     val colors = AldotTheme.colors
     var text by remember { mutableStateOf(if (WidgetColor.isAuto(initial)) "" else initial) }
     val normalized = WidgetColor.normalize(text)
@@ -188,10 +195,7 @@ private fun HexDialog(title: String, initial: String, onDismiss: () -> Unit, onC
         title = { Text(title, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = colors.text) },
         text = {
             Column {
-                Text(
-                    "위젯에 쓸 색을 #RRGGBB 형식으로 적어 주세요. 예: #1B64DA",
-                    fontSize = 13.sp, lineHeight = 19.sp, color = colors.sub,
-                )
+                Text(hint, fontSize = 13.sp, lineHeight = 19.sp, color = colors.sub)
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.trim().take(7) },

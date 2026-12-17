@@ -90,11 +90,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.guest01.aldotwidget.BuildConfig
 import io.github.guest01.aldotwidget.R
 import io.github.guest01.aldotwidget.data.RefreshInterval
-import io.github.guest01.aldotwidget.data.ThemeColor
 import io.github.guest01.aldotwidget.data.WidgetOpacity
 import io.github.guest01.aldotwidget.ui.main.MaxContentWidth
 import io.github.guest01.aldotwidget.ui.theme.AldotTheme
-import io.github.guest01.aldotwidget.ui.theme.ThemeColorPicker
 import io.github.guest01.aldotwidget.update.CheckState
 import io.github.guest01.aldotwidget.update.UpdateManager
 import io.github.guest01.aldotwidget.update.UpdateText
@@ -111,8 +109,8 @@ import io.github.guest01.aldotwidget.update.UpdateUiState
 fun SettingsScreen(
     refreshInterval: RefreshInterval,
     onRefreshIntervalChange: (RefreshInterval) -> Unit,
-    themeColor: ThemeColor,
-    onThemeColorChange: (ThemeColor) -> Unit,
+    themeColor: String,
+    onThemeColorChange: (String) -> Unit,
     widgetOpacity: WidgetOpacity,
     onWidgetOpacityChange: (WidgetOpacity) -> Unit,
     widgetBgColor: String,
@@ -186,10 +184,11 @@ fun SettingsScreen(
                 StatusRow(R.drawable.ic_bell, "로그인 만료 알림", notificationsOn, onFixNotifications)
 
                 SectionTitle("꾸미기", modifier = Modifier.padding(top = 20.dp))
-                ActionRow(R.drawable.ic_palette, "테마 색") {
-                    // 동그라미(24dp)는 누르는 영역(44dp) 가운데 있어서, 마지막 동그라미가 오른쪽 줄에 맞도록 민다
-                    ThemeColorPicker(themeColor, onThemeColorChange, Modifier.offset(x = 10.dp))
-                }
+                // 테마 색(앱·위젯의 강조색, 위젯 고리 그래프). 프리셋 8색 또는 #RRGGBB 직접 입력
+                ThemeColorSetting(
+                    value = themeColor,
+                    onSelect = onThemeColorChange,
+                )
                 // 배경 투명도. 칸이 네 개라 한 줄에 다 안 들어가면 오른쪽 고르는 칸이 이름 아래로 내려간다
                 ActionRow(R.drawable.ic_opacity, "위젯 배경 투명도") {
                     SegmentedPicker(WidgetOpacity.entries, widgetOpacity, { it.label }, onWidgetOpacityChange, cellPadding = 10.dp)

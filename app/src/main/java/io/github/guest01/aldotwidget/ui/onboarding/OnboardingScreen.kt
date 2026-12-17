@@ -129,8 +129,8 @@ internal enum class WidgetChoice(
  */
 @Composable
 fun OnboardingScreen(
-    themeColor: ThemeColor,
-    onThemeColorChange: (ThemeColor) -> Unit,
+    themeColor: String,
+    onThemeColorChange: (String) -> Unit,
     refreshInterval: RefreshInterval,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
@@ -369,8 +369,8 @@ private fun PreviewOkButton(label: String, t: Float) {
 private fun WidgetStep(
     position: StepPosition,
     onBack: (() -> Unit)?,
-    themeColor: ThemeColor,
-    onThemeColorChange: (ThemeColor) -> Unit,
+    themeColor: String,
+    onThemeColorChange: (String) -> Unit,
     onRequested: (WidgetChoice) -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier,
@@ -401,10 +401,13 @@ private fun WidgetStep(
                 WidgetOption(choice, selected = choice == picked, onClick = { picked = choice })
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("색", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.text, modifier = Modifier.padding(end = 10.dp))
-            ThemeColorPicker(themeColor, onThemeColorChange, Modifier.weight(1f))
-            Text(themeColor.label, fontSize = 13.sp, color = colors.sub)
+        // 색: 프리셋 8색이면 위젯 단계에서 다 보여 준다 (직접 고른 색은 설정에서 #RRGGBB로)
+        Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("색", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.text, modifier = Modifier.weight(1f))
+                Text(ThemeColor.label(themeColor), fontSize = 13.sp, color = colors.sub)
+            }
+            ThemeColorPicker(themeColor, onThemeColorChange, Modifier.padding(start = 2.dp))
         }
     }
 }

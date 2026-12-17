@@ -12,7 +12,7 @@ class SettingsParsingTest {
     @Test
     fun `처음 설치하면 기본값`() {
         assertEquals(
-            AppSettings(RefreshInterval.HOUR_1, onboardingCompleted = false, ThemeColor.BLUE, WidgetOpacity.OPAQUE),
+            AppSettings(RefreshInterval.HOUR_1, onboardingCompleted = false, ThemeColor.DEFAULT, WidgetOpacity.OPAQUE),
             appSettingsFrom(emptyPreferences()),
         )
     }
@@ -22,18 +22,27 @@ class SettingsParsingTest {
         val prefs = mutablePreferencesOf(
             SettingsKeys.INTERVAL to "MINUTES_30",
             SettingsKeys.ONBOARDING_COMPLETED to true,
-            SettingsKeys.THEME_COLOR to "ORANGE",
+            SettingsKeys.THEME_COLOR to "#C2410C",
             SettingsKeys.WIDGET_OPACITY to "FIFTY",
             SettingsKeys.WIDGET_BG_COLOR to "#12224a",
             SettingsKeys.WIDGET_TEXT_COLOR to "#FFD43B",
         )
         assertEquals(
             AppSettings(
-                RefreshInterval.MINUTES_30, onboardingCompleted = true, ThemeColor.ORANGE, WidgetOpacity.FIFTY,
+                RefreshInterval.MINUTES_30, onboardingCompleted = true, ThemeColor.Preset.ORANGE.value, WidgetOpacity.FIFTY,
                 widgetBgColor = "#12224a", widgetTextColor = "#ffd43b",
             ),
             appSettingsFrom(prefs),
         )
+    }
+
+    @Test
+    fun `예전 버전이 저장한 테마 색 이름도 그 색으로 읽는다`() {
+        // 1.1.2까지는 enum 이름("BLUE"·"ORANGE")을 저장했다
+        assertEquals("#1b64da", appSettingsFrom(mutablePreferencesOf(SettingsKeys.THEME_COLOR to "BLUE")).themeColor)
+        assertEquals("#c2410c", appSettingsFrom(mutablePreferencesOf(SettingsKeys.THEME_COLOR to "ORANGE")).themeColor)
+        // 프리셋에 없는 직접 고른 색도 그대로
+        assertEquals("#7a3ec8", appSettingsFrom(mutablePreferencesOf(SettingsKeys.THEME_COLOR to "#7A3EC8")).themeColor)
     }
 
     @Test

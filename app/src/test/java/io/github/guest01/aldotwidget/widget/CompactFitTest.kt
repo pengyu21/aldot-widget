@@ -16,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * 2×1(2칸×1줄) 위젯에서 글자가 `…`로 잘리지 않는지 실제 글꼴 폭으로 확인한다.
  *
- * 사용자 제보(2026-12-17): 2×1에서 "테더링 15.5…"처럼 말줄임이 보였다.
+ * 사용자 제보(2026-12-17): 2×1에서 "테더링 15.5…"처럼 말줄임이 보였고, 고리(50dp)가 작아 보였다.
  * 위젯 글자는 RemoteViews의 TextView가 그리므로, 같은 글꼴로 잰 폭이 그 TextView가 쓰는 폭이다.
  * 글자 크기를 고르는 WidgetFit과 자리 나누는 CompactLayout을 실제 코드 그대로 불러 쓴다.
  */
@@ -39,6 +39,13 @@ class CompactFitTest {
 
     private fun size(width: Int) = DpSize(width.dp, 101.dp)
 
+    /** 화면이 실제로 쓰는 것과 같은 순서: 필요한 글자 폭 → 고리 → 글자 자리 */
+    private fun textWidth(ctx: Context, width: Int, tethering: String?, number: String = "81.6", unit: String = "GB"): Float =
+        CompactLayout.textWidth(
+            size(width),
+            CompactLayout.neededTextWidth(ctx, number, unit, tethering, "22:33 기준", tight = false),
+        ).value
+
     /** 테더링 줄: 요금제에 나올 수 있는 값들. 모두 10sp 이상으로 그려져야 한다 */
     @Test
     fun `테더링 줄은 2칸 폭에서 잘리지 않는다`() {
@@ -46,12 +53,12 @@ class CompactFitTest {
         for (fontScale in listOf(1f, 1.15f, 1.3f)) {
             val ctx = contextAt(fontScale)
             for (width in widths) {
-                val max = CompactLayout.textWidth(size(width))
                 texts.forEach { text ->
-                    val sp = WidgetFit.sp(ctx, text, max, listOf(12, 11, 10, 9))
+                    val max = textWidth(ctx, width, text)
+                    val sp = WidgetFit.sp(ctx, text, max.dp, listOf(12, 11, 10, 9))
                     assertTrue(
-                        "폰 글자 ${fontScale}배, 2칸 ${width}dp: \"$text\"가 ${sp}sp에서 잘림",
-                        WidgetFit.widthDp(ctx, text, sp) + 2f <= max.value + 0.01f,
+                        "폰 글자 ${fontScale}배, 2칸 ${width}dp: \"$text\"가 ${sp}sp에서 잘림 (자리 ${max}dp)",
+                        WidgetFit.widthDp(ctx, text, sp) + 2f <= max + 0.01f,
                     )
                     assertTrue(
                         "폰 글자 ${fontScale}배, 2칸 ${width}dp: \"$text\"가 ${sp}sp로 너무 작음",
@@ -62,14 +69,17 @@ class CompactFitTest {
         }
     }
 
-    /** 사용자가 본 값(15.5GB)은 170dp에서도 11sp 이상으로 그려진다 (요청: 11~12sp) */
+    /**
+     * 사용자가 본 값(15.5GB)은 170dp에서 11sp 이상으로 그려진다.
+     * 폰 글자를 키운 사람(115%)은 고리를 키운 대신 한 단계 작은 10sp가 된다 (2026-12-17 요청: 고리 확대 우선).
+     */
     @Test
     fun `제보된 값은 요청한 크기로 그려진다`() {
         listOf(1f, 1.15f).forEach { fontScale ->
             val ctx = contextAt(fontScale)
-            val max = CompactLayout.textWidth(size(170))
-            val sp = WidgetFit.sp(ctx, "테더링 15.5GB", max, listOf(12, 11, 10, 9))
-            assertTrue("15.5GB가 ${sp}sp", sp >= 11)
+            val max = textWidth(ctx, 170, "테더링 15.5GB")
+            val sp = WidgetFit.sp(ctx, "테더링 15.5GB", max.dp, listOf(12, 11, 10, 9))
+            assertTrue("폰 글자 ${fontScale}배: 15.5GB가 ${sp}sp", if (fontScale <= 1f) sp >= 11 else sp >= 10)
         }
     }
 
@@ -80,12 +90,12 @@ class CompactFitTest {
             listOf(1f, 1.15f).forEach { fontScale ->
                 val ctx = contextAt(fontScale)
                 for (width in widths) {
-                    val max = CompactLayout.textWidth(size(width))
-                    val sp = WidgetFit.numberSp(ctx, number, unit, 12, max, listOf(20, 18, 16, 14))
+                    val max = textWidth(ctx, width, "테더링 15.5GB", number, unit)
+                    val sp = WidgetFit.numberSp(ctx, number, unit, 12, max.dp, listOf(20, 18, 16, 14))
                     val used = WidgetFit.widthDp(ctx, number, sp, bold = true) + WidgetFit.widthDp(ctx, " $unit", 12, bold = true)
                     assertTrue(
-                        "폰 글자 ${fontScale}배, 2칸 ${width}dp: \"$number $unit\"가 ${sp}sp에서 잘림",
-                        used + 2f <= max.value + 0.01f,
+                        "폰 글자 ${fontScale}배, 2칸 ${width}dp: \"$number $unit\"가 ${sp}sp에서 잘림 (자리 ${max}dp)",
+                        used + 2f <= max + 0.01f,
                     )
                     assertTrue("$number $unit 가 ${sp}sp로 너무 작음", sp >= 16)
                 }
@@ -93,15 +103,15 @@ class CompactFitTest {
         }
     }
 
-    /** 첫 줄 "데이터" + 오른쪽 새로고침 아이콘(20dp)이 나란히 들어간다 */
+    /** 첫 줄 "데이터"(12sp) + 오른쪽 새로고침 자리(HEADER 22dp)가 나란히 들어간다 */
     @Test
     fun `라벨과 새로고침이 겹치지 않는다`() {
         listOf(1f, 1.15f, 1.3f).forEach { fontScale ->
             val ctx = contextAt(fontScale)
             for (width in widths) {
-                val max = CompactLayout.textWidth(size(width))
-                val label = WidgetFit.widthDp(ctx, "데이터", 11) + 20f
-                assertTrue("폰 글자 ${fontScale}배, 2칸 ${width}dp: 라벨 ${label}dp + 아이콘", label <= max.value)
+                val max = textWidth(ctx, width, "테더링 15.5GB")
+                val label = WidgetFit.widthDp(ctx, "데이터", 12) + CompactLayout.HEADER.value
+                assertTrue("폰 글자 ${fontScale}배, 2칸 ${width}dp: 라벨 ${label}dp + 아이콘 (자리 ${max}dp)", label <= max)
             }
         }
     }
@@ -113,26 +123,66 @@ class CompactFitTest {
         listOf(1f, 1.15f).forEach { fontScale ->
             val ctx = contextAt(fontScale)
             for (width in widths) {
-                val max = CompactLayout.textWidth(size(width))
+                val max = textWidth(ctx, width, "테더링 15.5GB")
                 texts.forEach { text ->
-                    val sp = WidgetFit.sp(ctx, text, max, listOf(10, 9, 8))
+                    val sp = WidgetFit.sp(ctx, text, max.dp, listOf(10, 9, 8))
                     assertTrue(
-                        "폰 글자 ${fontScale}배, 2칸 ${width}dp: \"$text\"가 ${sp}sp에서 잘림",
-                        WidgetFit.widthDp(ctx, text, sp) + 2f <= max.value + 0.01f,
+                        "폰 글자 ${fontScale}배, 2칸 ${width}dp: \"$text\"가 ${sp}sp에서 잘림 (자리 ${max}dp)",
+                        WidgetFit.widthDp(ctx, text, sp) + 2f <= max + 0.01f,
                     )
                 }
             }
         }
     }
 
-    /** 자리 나누기: 2칸 170dp에서 고리 50dp, 글자 자리 88dp */
+    /**
+     * 자리 나누기: 2칸 170dp에서 고리 64dp(예전 50dp), 글자 자리 74dp.
+     * 고리를 키우는 만큼 글자 자리가 줄지만, 위 시험들이 그 폭에서도 잘리지 않는 것을 확인한다.
+     */
     @Test
     fun `2칸 폭에서 자리 나누기`() {
-        assertEquals(88f, CompactLayout.textWidth(size(170)).value, 0.01f)
-        assertEquals(97f, CompactLayout.textWidth(size(179)).value, 0.01f)
-        assertEquals(50f, CompactLayout.ringSize(size(170)).value, 0.01f)
-        // 아주 좁은 2칸(140dp)에서는 고리를 32dp까지 줄여 글자 자리를 76dp 지킨다
-        assertEquals(32f, CompactLayout.ringSize(size(140)).value, 0.01f)
-        assertEquals(76f, CompactLayout.textWidth(size(140)).value, 0.01f)
+        assertEquals(74f, CompactLayout.textWidth(size(170)).value, 0.01f)
+        assertEquals(83f, CompactLayout.textWidth(size(179)).value, 0.01f)
+        assertEquals(64f, CompactLayout.ringSize(size(170)).value, 0.01f)
+        assertEquals(64f, CompactLayout.ringSize(size(179)).value, 0.01f)
+        // 실기기 사진(179dp) 높이 101dp에서도 칸 높이에 걸리지 않고 64dp까지 커진다
+        assertEquals(64f, CompactLayout.ringSize(DpSize(179.dp, 101.dp)).value, 0.01f)
+        // 아주 좁은 2칸(140dp)에서는 고리를 줄여 글자 자리를 74dp 지킨다
+        assertEquals(34f, CompactLayout.ringSize(size(140)).value, 0.01f)
+        assertEquals(74f, CompactLayout.textWidth(size(140)).value, 0.01f)
+        // 낮은 2칸에서는 칸 높이에 맞춰 고리가 줄어 카드 밖으로 나가지 않는다
+        assertEquals(64f, CompactLayout.ringSize(DpSize(170.dp, 80.dp)).value, 0.01f)
+        assertEquals(58f, CompactLayout.ringSize(DpSize(170.dp, 74.dp)).value, 0.01f)
+        assertTrue(CompactLayout.ringSize(DpSize(170.dp, 70.dp)) < 60.dp)
+    }
+
+    /** 테더링이 100GB를 넘는 날(폰 글자 115%)에는 고리를 조금 줄여 글자 자리를 넓힌다 */
+    @Test
+    fun `긴 테더링 값이면 고리를 줄여 자리를 넓힌다`() {
+        val ctx = contextAt(1.15f)
+        val wide = CompactLayout.neededTextWidth(ctx, "81.6", "GB", "테더링 100.5GB", "22:33 기준", tight = false)
+        val normal = CompactLayout.neededTextWidth(context, "81.6", "GB", "테더링 15.5GB", "22:33 기준", tight = false)
+        assertEquals(64f, CompactLayout.ringSize(size(170), normal).value, 0.01f)
+        val reduced = CompactLayout.ringSize(size(170), wide)
+        assertTrue("긴 값에서 고리 ${reduced}dp", reduced < 64.dp && reduced >= 48.dp)
+        // 줄인 자리에서는 10sp로 끝까지 들어간다
+        val max = CompactLayout.textWidth(size(170), wide).value
+        assertTrue(WidgetFit.widthDp(ctx, "테더링 100.5GB", 10) + 2f <= max)
+    }
+
+    /** 고리는 예전(50dp)보다 확실히 커졌고, 그 안의 "59%"도 고리에 겹치지 않게 들어간다 */
+    @Test
+    fun `고리가 커지고 퍼센트 글자가 고리 안에 들어간다`() {
+        val ring = CompactLayout.ringSize(size(170))
+        assertTrue("고리 ${ring}dp", ring >= 62.dp)
+        listOf(1f, 1.15f, 1.3f).forEach { fontScale ->
+            val ctx = contextAt(fontScale)
+            val sp = CompactLayout.ringValueSp(ring, tight = false)
+            val inner = ring.value - CompactLayout.stroke(ring).value * 2
+            assertTrue(
+                "폰 글자 ${fontScale}배: \"59%\" ${sp}sp가 고리 안 ${inner}dp에 안 들어감",
+                WidgetFit.widthDp(ctx, "59%", sp, bold = true) <= inner - 4f,
+            )
+        }
     }
 }

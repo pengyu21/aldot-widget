@@ -32,28 +32,12 @@ enum class RefreshInterval(val minutes: Long, val label: String) {
     }
 }
 
-/**
- * 테마 색. 앱과 홈 화면 위젯이 함께 쓴다.
- * day: 밝은 화면의 강조색이자 버튼 바탕(흰 글자가 읽히는 진한 색).
- * night: 어두운 화면에서 글자·막대에 쓰는 같은 계열의 밝은 색.
- * 대비를 시안에서 확인한 색들이라, 아무 색이나 고르는 대신 이 중에서만 고르게 한다.
- */
-enum class ThemeColor(val label: String, val day: Long, val night: Long) {
-    BLUE("파랑", 0xFF1B64DA, 0xFF7FB0FF),
-    GREEN("초록", 0xFF0B7A55, 0xFF5FD3A6),
-    PURPLE("보라", 0xFF5B47D6, 0xFFA99BFF),
-    ORANGE("주황", 0xFFC2410C, 0xFFFF9F70);
-
-    companion object {
-        val DEFAULT = BLUE
-    }
-}
-
 data class AppSettings(
     val refreshInterval: RefreshInterval = RefreshInterval.DEFAULT,
     /** 첫 로그인 뒤 단계별 안내(알림·배터리·위젯)를 끝냈는지. 한 번만 보여 준다. */
     val onboardingCompleted: Boolean = false,
-    val themeColor: ThemeColor = ThemeColor.DEFAULT,
+    /** 테마 색(앱·위젯 강조색). "#rrggbb" (기본: 파랑). 프리셋 8색 또는 직접 고른 색 */
+    val themeColor: String = ThemeColor.DEFAULT,
     /** 홈 화면 위젯 카드의 불투명도. 낮추면 위젯 뒤 홈 화면이 비친다 */
     val widgetOpacity: WidgetOpacity = WidgetOpacity.DEFAULT,
     /** 위젯 카드 배경색. "auto"(기본)면 폰의 밝게/어둡게를 따르고, 직접 고른 색은 "#rrggbb" */
@@ -90,9 +74,8 @@ internal fun appSettingsFrom(prefs: Preferences) = AppSettings(
         ?.let { name -> RefreshInterval.entries.firstOrNull { it.name == name } }
         ?: RefreshInterval.DEFAULT,
     onboardingCompleted = prefs[SettingsKeys.ONBOARDING_COMPLETED] ?: false,
-    themeColor = prefs[SettingsKeys.THEME_COLOR]
-        ?.let { name -> ThemeColor.entries.firstOrNull { it.name == name } }
-        ?: ThemeColor.DEFAULT,
+    // 예전 버전은 enum 이름("BLUE" 등)을 저장했다. 그 이름도 지금 색으로 옮겨 읽는다
+    themeColor = ThemeColor.parse(prefs[SettingsKeys.THEME_COLOR]),
     widgetOpacity = prefs[SettingsKeys.WIDGET_OPACITY]
         ?.let { name -> WidgetOpacity.entries.firstOrNull { it.name == name } }
         ?: WidgetOpacity.DEFAULT,
@@ -129,8 +112,9 @@ class SettingsStore(context: Context) {
         dataStore.edit { it[SettingsKeys.INTERVAL] = interval.name }
     }
 
-    suspend fun setThemeColor(color: ThemeColor) {
-        dataStore.edit { it[SettingsKeys.THEME_COLOR] = color.name }
+    /** 테마 색. "#rrggbb"로 저장한다 (형식이 아니면 기본 파랑) */
+    suspend fun setThemeColor(value: String) {
+        dataStore.edit { it[SettingsKeys.THEME_COLOR] = ThemeColor.parse(value) }
     }
 
     suspend fun setWidgetOpacity(opacity: WidgetOpacity) {

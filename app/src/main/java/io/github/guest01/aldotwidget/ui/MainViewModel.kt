@@ -132,8 +132,8 @@ class MainViewModel(
         }
     }
 
-    /** 테마 색을 저장하고, 이미 놓인 위젯도 새 색으로 다시 그린다. 앱 화면은 설정 흐름을 보고 있어서 바로 바뀐다. */
-    fun setThemeColor(color: ThemeColor) {
+    /** 테마 색("#rrggbb")을 저장하고, 이미 놓인 위젯도 새 색으로 다시 그린다. 앱 화면은 설정 흐름을 보고 있어서 바로 바뀐다. */
+    fun setThemeColor(color: String) {
         viewModelScope.launch {
             settingsStore.setThemeColor(color)
             sync.redrawWidgets()

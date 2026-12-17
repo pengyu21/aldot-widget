@@ -28,10 +28,10 @@ object AldotTheme {
 private fun tint(base: Color, accent: Color, amount: Float) = lerp(base, accent, amount)
 
 /** 고른 테마 색을 시안의 색 묶음에 끼워 넣는다. 버튼은 어두운 화면에서도 진한 색(흰 글자)을 쓴다. */
-internal fun appColors(darkTheme: Boolean, themeColor: ThemeColor): AppColors {
+internal fun appColors(darkTheme: Boolean, themeColor: String): AppColors {
     val base = if (darkTheme) DarkAppColors else LightAppColors
-    val day = Color(themeColor.day)
-    val accent = if (darkTheme) Color(themeColor.night) else day
+    val day = Color(ThemeColor.day(themeColor))
+    val accent = Color(if (darkTheme) ThemeColor.night(themeColor) else ThemeColor.day(themeColor))
     return base.copy(
         button = day,
         accent = accent,
@@ -46,7 +46,7 @@ internal fun appColors(darkTheme: Boolean, themeColor: ThemeColor): AppColors {
  */
 @Composable
 fun AldotWidgetTheme(
-    themeColor: ThemeColor = ThemeColor.DEFAULT,
+    themeColor: String = ThemeColor.DEFAULT,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {

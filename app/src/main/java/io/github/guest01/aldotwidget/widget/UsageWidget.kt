@@ -39,6 +39,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -151,7 +152,8 @@ private val LocalInk = staticCompositionLocalOf { WidgetPalette.of(WidgetColor.A
 /** 사용자가 고른 테마 색(설정). 위젯 전체에 내려보낸다. */
 private val LocalAccent = staticCompositionLocalOf { accentOf(ThemeColor.DEFAULT) }
 
-private fun accentOf(color: ThemeColor) = ColorProvider(day = Color(color.day), night = Color(color.night))
+/** 고른 테마 색. 밝은 화면은 진한 색, 어두운 화면은 같은 계열의 밝은 색 */
+private fun accentOf(color: String) = ColorProvider(day = Color(ThemeColor.day(color)), night = Color(ThemeColor.night(color)))
 
 /**
  * 아래쪽 상태 줄에 필요한 값.
@@ -292,7 +294,8 @@ private val TINY_STATUS_HEIGHT = 20.dp
 /**
  * 2×1: 왼쪽 고리(남은 %), 오른쪽 라벨·남은 용량·테더링·시각.
  *
- * 라벨("데이터")과 새로고침은 한 줄에 나란히 두어 아이콘이 글자를 덮을 자리를 없앴하고,
+ * 고리는 오른쪽 글자가 들어갈 자리(TEXT_MIN)를 지키는 만큼 키운다 (2칸 170dp에서 64dp, 예전 50dp).
+ * 라벨("데이터")과 새로고침은 한 줄에 나란히 두고, 네 줄은 칸 높이를 나눠 가지며 꽉 차게 놓는다.
  * 테더링·시각 줄은 칸 폭을 재어(WidgetFit) 2칸 폭(170dp)에서도 `…`로 잘리지 않는 크기로 그린다.
  */
 @Composable
@@ -303,28 +306,38 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
     val ratio = data?.remainingRatio ?: 0f
     // 낮은 2×1(일부 런처 ≈80dp)에서는 네 줄이 빠듯하므로 한 단계 작게 그린다
     val tight = CompactLayout.tight(size)
-    // 고리는 오른쪽 글자 자리를 TEXT_MIN만큼 남기고 그만큼만 키운다
-    val ringSize = CompactLayout.ringSize(size)
-    val textWidth = CompactLayout.textWidth(size)
+    val (number, unit) = data?.let { WidgetText.splitUnit(UsageFormat.dataKb(it.remaining)) } ?: ("" to "")
+    // 오른쪽에 넣을 글자가 최소 크기로 들어가는 폭. 테더링이 100GB를 넘는 날처럼 길면 고리가 조금 줄어든다
+    val needed = CompactLayout.neededTextWidth(context, number, unit, tethering, status.compact, tight)
+    // 고리는 오른쪽 글자 자리를 지키고 남는 만큼 키운다
+    val ringSize = CompactLayout.ringSize(size, needed)
+    val textWidth = CompactLayout.textWidth(size, needed)
     Row(
         modifier = GlanceModifier.fillMaxSize().padding(horizontal = CompactLayout.H_PADDING, vertical = CompactLayout.V_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ring(ratio = ratio, size = ringSize, stroke = 6.dp) {
-            Text("${(ratio * 100).roundToInt()}%", style = valueStyle(if (tight) 11 else 12), maxLines = 1)
+        Ring(ratio = ratio, size = ringSize, stroke = CompactLayout.stroke(ringSize)) {
+            Text("${(ratio * 100).roundToInt()}%", style = valueStyle(CompactLayout.ringValueSp(ringSize, tight)), maxLines = 1)
         }
         Spacer(GlanceModifier.width(CompactLayout.GAP))
-        Column(GlanceModifier.width(textWidth)) {
-            // 첫 줄: 라벨 + 새로고침 나란히 (겹칠 자리가 없다)
+        // 네 줄이 칸 높이를 꽉 채우도록, 남는 높이를 줄 사이 간격으로 나눠 가진다 (위아래는 조금만)
+        Column(GlanceModifier.width(textWidth).fillMaxHeight()) {
+            Spacer(GlanceModifier.height(CompactLayout.EDGE))
+            // 첫 줄: 라벨 + 새로고침 나란히 (겹칠 자리가 없고, 아이콘은 라벨 줄 가운데에 맞춘다)
             Row(GlanceModifier.fillMaxWidth().height(CompactLayout.HEADER), verticalAlignment = Alignment.CenterVertically) {
-                Text("데이터", style = subStyle(if (tight) 10 else 11), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                Text(
+                    "데이터",
+                    style = labelStyle(if (tight) 11 else 12),
+                    maxLines = 1,
+                    modifier = GlanceModifier.defaultWeight(),
+                )
                 CompactRefresh(status.refreshing)
             }
+            Spacer(GlanceModifier.defaultWeight())
             if (data == null) {
                 Text("정보 없음", style = valueStyle(if (tight) 15 else 17), maxLines = 1)
             } else {
                 // 좁은 폭에서도 "100.7 GB"가 잘리지 않게 둘을 붙여 잰 폭으로 숫자 크기를 고른다
-                val (number, unit) = WidgetText.splitUnit(UsageFormat.dataKb(data.remaining))
                 val unitSp = if (tight) 11 else 12
                 val numberSp = WidgetFit.numberSp(
                     context, number, unit, unitSp, textWidth,
@@ -335,6 +348,7 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
                     Text(" $unit", style = valueStyle(unitSp), maxLines = 1, modifier = GlanceModifier.padding(bottom = 2.dp))
                 }
             }
+            Spacer(GlanceModifier.defaultWeight())
             // 테더링 한도가 있는 요금제에만 한 줄 더 (기본 데이터와 따로 관리되는 양이라 따로 보여 준다)
             if (tethering != null) {
                 val tetherSp = WidgetFit.sp(
@@ -342,6 +356,7 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
                     if (tight) listOf(10, 9) else listOf(12, 11, 10, 9),
                 )
                 Text(tethering, style = subStyle(tetherSp), maxLines = 1)
+                Spacer(GlanceModifier.defaultWeight())
             }
             // 기준 시각. 회선 끝자리가 붙어도 잘리지 않게 폭을 재어 크기를 고른다
             val statusText = status.compact
@@ -350,55 +365,105 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
                 if (tight) listOf(9, 8) else listOf(10, 9, 8),
             )
             StatusLine(status, statusText, statusSp)
+            Spacer(GlanceModifier.height(CompactLayout.EDGE))
         }
     }
 }
 
 /**
  * 2×1 안의 자리 나누기. 화면 없이 재는 시험(CompactFitTest)이 같은 값을 쓰도록 한곳에 모았다.
- * 2칸 폭 170dp면 고리 50dp, 오른쪽 글자 자리 88dp가 남는다.
+ * 2칸 폭 170dp면 고리 64dp, 오른쪽 글자 자리 74dp가 남는다 (179dp는 83dp).
+ * 테더링이 100GB를 넘는 날처럼 글자가 길면 고리를 조금 줄여 글자 자리를 넓힌다 (neededTextWidth).
  */
 internal object CompactLayout {
     val H_PADDING = 12.dp
     val V_PADDING = 8.dp
     val GAP = 8.dp
-    val RING = 50.dp
-    val RING_MIN = 32.dp
-    val TEXT_MIN = 78.dp
 
-    /** 라벨·새로고침이 놓이는 첫 줄 높이 */
-    val HEADER = 20.dp
+    /** 고리 지름. 2칸 폭에서 글자 자리를 지키는 선에서 가장 크게 (1.1.0 수준으로 키웠다) */
+    val RING = 64.dp
+    val RING_MIN = 32.dp
+
+    /** 오른쪽 글자 자리에 늘 남겨 두는 최소 폭. 170dp 2칸에서 74dp */
+    val TEXT_MIN = 74.dp
+
+    /** 라벨·새로고침이 놓이는 첫 줄 높이. 새로고침 아이콘(18dp)이 이 줄 가운데에 온다 */
+    val HEADER = 22.dp
+
+    /** 네 줄 묶음의 맨 위·맨 아래에 두는 여백. 남는 높이는 줄 사이 간격으로 간다 */
+    val EDGE = 2.dp
 
     /** 이보다 낮은 칸(일부 런처 ≈80dp)에서는 네 줄이 빠듯해 한 단계 작게 그린다 */
     val ROOMY_HEIGHT = 96.dp
 
-    /** 고리 지름. 오른쪽 글자 자리를 TEXT_MIN만큼 남기고, 칸 높이를 넘지 않게 */
-    fun ringSize(size: DpSize): Dp = minOf(
+    /** 글자 폭을 잴 때 남기는 여유 (WidgetFit은 재는 값마다 2dp를 더한다) */
+    private const val FIT = 3f
+
+    /**
+     * 고리 지름. 오른쪽 글자 자리를 neededText만큼 남기고, 칸 높이를 넘지 않게.
+     * @param neededText 오른쪽 글자가 최소 크기로 들어가는 폭 (neededTextWidth). 기본은 TEXT_MIN
+     */
+    fun ringSize(size: DpSize, neededText: Dp = TEXT_MIN): Dp = minOf(
         RING,
         size.height - V_PADDING * 2,
-        size.width - H_PADDING * 2 - GAP - TEXT_MIN,
+        size.width - H_PADDING * 2 - GAP - neededText,
     ).coerceAtLeast(RING_MIN)
 
     /** 오른쪽 글자(숫자·테더링·시각)가 쓸 수 있는 폭 */
-    fun textWidth(size: DpSize): Dp = size.width - H_PADDING * 2 - ringSize(size) - GAP
+    fun textWidth(size: DpSize, neededText: Dp = TEXT_MIN): Dp = size.width - H_PADDING * 2 - ringSize(size, neededText) - GAP
+
+    /** 고리 선 두께. 고리가 커지면 조금 두껍게 해서 숫자와의 비율을 맞춘다 */
+    fun stroke(ringSize: Dp): Dp = if (ringSize >= 56.dp) 7.dp else 6.dp
+
+    /** 고리 가운데 "59%" 글자 크기. 고리가 크면 한 단계 키운다 */
+    fun ringValueSp(ringSize: Dp, tight: Boolean): Int = when {
+        ringSize < 48.dp -> 10
+        ringSize < 60.dp -> if (tight) 11 else 12
+        else -> if (tight) 12 else 13
+    }
+
+    /**
+     * 오른쪽 글자에 꼭 필요한 폭. 숫자는 16sp, 테더링은 10sp, 시각은 8sp 밑으로 내려가지 않는 폭이다
+     * (폰 글자 크기를 키운 사람도 이 선은 지킨다. 그래도 안 들어가는 아주 좁은 칸에서만 한 단계 더 줄인다).
+     */
+    fun neededTextWidth(
+        context: Context,
+        number: String,
+        unit: String,
+        tethering: String?,
+        status: String,
+        tight: Boolean,
+    ): Dp {
+        var needed = TEXT_MIN.value
+        if (number.isNotEmpty() && unit.isNotEmpty()) {
+            val numberW = WidgetFit.widthDp(context, number, if (tight) 15 else 16, bold = true) +
+                WidgetFit.widthDp(context, " $unit", if (tight) 11 else 12, bold = true)
+            needed = maxOf(needed, numberW + FIT)
+        }
+        if (tethering != null) {
+            needed = maxOf(needed, WidgetFit.widthDp(context, tethering, if (tight) 9 else 10) + FIT)
+        }
+        needed = maxOf(needed, WidgetFit.widthDp(context, status, 8) + FIT)
+        return needed.dp
+    }
 
     fun tight(size: DpSize): Boolean = size.height < ROOMY_HEIGHT
 }
 
-/** 2×1의 새로고침: 라벨 줄 오른쪽. 누르면 바로 갱신한다 */
+/** 2×1의 새로고침: 라벨 줄 오른쪽. 누르면 바로 갱신한다. 아이콘은 라벨과 세로 가운데를 맞춘다 */
 @Composable
 private fun CompactRefresh(refreshing: Boolean) {
     Box(
-        modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
+        modifier = GlanceModifier.size(CompactLayout.HEADER).clickable(actionRunCallback<RefreshAction>()),
         contentAlignment = Alignment.Center,
     ) {
         if (refreshing) {
-            CircularProgressIndicator(GlanceModifier.size(14.dp), color = LocalAccent.current)
+            CircularProgressIndicator(GlanceModifier.size(15.dp), color = LocalAccent.current)
         } else {
             Image(
                 provider = ImageProvider(R.drawable.ic_refresh),
                 contentDescription = "새로고침",
-                modifier = GlanceModifier.size(16.dp),
+                modifier = GlanceModifier.size(18.dp),
                 colorFilter = ColorFilter.tint(subColor(LocalInk.current)),
             )
         }
@@ -636,6 +701,17 @@ private fun valueStyle(sizeSp: Int) =
 
 @Composable
 private fun subStyle(sizeSp: Int) = TextStyle(color = subColor(LocalInk.current), fontSize = widgetSp(sizeSp))
+
+/**
+ * 2×1 첫 줄 라벨("데이터"). 보조 글씨색에 약간의 굵기를 주어 큰 숫자의 설명으로 보이게 하고,
+ * 라벨 줄 높이(HEADER) 안에서 새로고침 아이콘과 같은 세로 가운데에 놓인다.
+ */
+@Composable
+private fun labelStyle(sizeSp: Int) = TextStyle(
+    color = subColor(LocalInk.current),
+    fontSize = widgetSp(sizeSp),
+    fontWeight = FontWeight.Medium,
+)
 
 /** 상태 줄. 실패면 경고 색, 아니면 보조 글씨색. sizeSp는 좁은 칸에서 한 단계 작게 쓸 때 보낸다 */
 @Composable

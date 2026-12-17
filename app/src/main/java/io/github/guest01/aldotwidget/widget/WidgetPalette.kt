@@ -1,5 +1,6 @@
 package io.github.guest01.aldotwidget.widget
 
+import io.github.guest01.aldotwidget.data.ColorMath
 import io.github.guest01.aldotwidget.data.WidgetColor
 import io.github.guest01.aldotwidget.data.WidgetOpacity
 import kotlin.math.roundToInt
@@ -89,16 +90,8 @@ internal object WidgetPalette {
     }
 
     /** 알파만 바꾼다 (RGB는 그대로) */
-    fun withAlpha(color: Long, alpha: Float): Long {
-        val a = (alpha.coerceIn(0f, 1f) * 255).roundToInt().toLong() shl 24
-        return a or (color and 0x00FFFFFFL)
-    }
+    fun withAlpha(color: Long, alpha: Float): Long = ColorMath.withAlpha(color, alpha)
 
     /** 0~1. 밝은 색일수록 1에 가깝다 (사람 눈에 민감한 초록에 가중치를 준 단순 휘도) */
-    fun luminance(rgb: Int): Float {
-        val r = (rgb shr 16) and 0xFF
-        val g = (rgb shr 8) and 0xFF
-        val b = rgb and 0xFF
-        return (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
-    }
+    fun luminance(rgb: Int): Float = ColorMath.luminance(rgb)
 }
