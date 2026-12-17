@@ -56,6 +56,10 @@ data class AppSettings(
     val themeColor: ThemeColor = ThemeColor.DEFAULT,
     /** 홈 화면 위젯 카드의 불투명도. 낮추면 위젯 뒤 홈 화면이 비친다 */
     val widgetOpacity: WidgetOpacity = WidgetOpacity.DEFAULT,
+    /** 위젯 카드 배경색. "auto"(기본)면 폰의 밝게/어둡게를 따르고, 직접 고른 색은 "#rrggbb" */
+    val widgetBgColor: String = WidgetColor.AUTO,
+    /** 위젯 글씨색. "auto"(기본)면 폰의 밝게/어둡게를 따르고, 직접 고른 색은 "#rrggbb" */
+    val widgetTextColor: String = WidgetColor.AUTO,
 )
 
 /**
@@ -92,6 +96,9 @@ internal fun appSettingsFrom(prefs: Preferences) = AppSettings(
     widgetOpacity = prefs[SettingsKeys.WIDGET_OPACITY]
         ?.let { name -> WidgetOpacity.entries.firstOrNull { it.name == name } }
         ?: WidgetOpacity.DEFAULT,
+    // 예전 버전이 저장한 값이 없거나, HEX 형식이 아니면 auto(폰 설정을 따름)로 돌아간다
+    widgetBgColor = WidgetColor.parse(prefs[SettingsKeys.WIDGET_BG_COLOR]),
+    widgetTextColor = WidgetColor.parse(prefs[SettingsKeys.WIDGET_TEXT_COLOR]),
 )
 
 internal object SettingsKeys {
@@ -99,6 +106,8 @@ internal object SettingsKeys {
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     val THEME_COLOR = stringPreferencesKey("theme_color")
     val WIDGET_OPACITY = stringPreferencesKey("widget_opacity")
+    val WIDGET_BG_COLOR = stringPreferencesKey("widget_bg_color")
+    val WIDGET_TEXT_COLOR = stringPreferencesKey("widget_text_color")
     val DEMO_MODE = booleanPreferencesKey("demo_mode")
     val SESSION_EXTENDED_AT = longPreferencesKey("session_extended_at")
 }
@@ -126,6 +135,16 @@ class SettingsStore(context: Context) {
 
     suspend fun setWidgetOpacity(opacity: WidgetOpacity) {
         dataStore.edit { it[SettingsKeys.WIDGET_OPACITY] = opacity.name }
+    }
+
+    /** 위젯 배경색. "auto"이거나 "#rrggbb"로 저장한다 (형식이 아니면 auto) */
+    suspend fun setWidgetBgColor(value: String) {
+        dataStore.edit { it[SettingsKeys.WIDGET_BG_COLOR] = WidgetColor.parse(value) }
+    }
+
+    /** 위젯 글씨색. "auto"이거나 "#rrggbb"로 저장한다 (형식이 아니면 auto) */
+    suspend fun setWidgetTextColor(value: String) {
+        dataStore.edit { it[SettingsKeys.WIDGET_TEXT_COLOR] = WidgetColor.parse(value) }
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean = true) {

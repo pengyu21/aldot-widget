@@ -2,6 +2,7 @@ package io.github.guest01.aldotwidget.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.github.guest01.aldotwidget.data.Quota
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.ZoneId
@@ -49,5 +50,19 @@ class WidgetTextTest {
     fun `회선 끝자리는 시각 줄 앞에 붙는다`() {
         assertEquals("34** · 20:08 기준", WidgetText.withTag("34**", "20:08 기준"))
         assertEquals("20:08 기준", WidgetText.withTag(null, "20:08 기준"))
+    }
+
+    @Test
+    fun `테더링 잔량은 한 줄로, 없으면 그리지 않는다`() {
+        val quota = Quota(total = 5L * 1024 * 1024, used = 512L * 1024)
+        assertEquals("테더링 4.5 GB", WidgetText.tethering(quota))
+        assertEquals("테더링 4.5GB", WidgetText.tetheringCompact(quota))
+        // 테더링 항목이 없는 요금제는 null이라 그 줄을 아예 그리지 않는다
+        assertEquals(null, WidgetText.tethering(null))
+        assertEquals(null, WidgetText.tetheringCompact(null))
+        // MB로 내려가도 숫자와 단위 사이만 붙인다
+        val mb = Quota(total = 1024L * 1024, used = 1024L * 1024 - 512L * 1024)
+        assertEquals("테더링 512 MB", WidgetText.tethering(mb))
+        assertEquals("테더링 512MB", WidgetText.tetheringCompact(mb))
     }
 }

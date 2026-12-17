@@ -2,6 +2,8 @@ package io.github.guest01.aldotwidget.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.github.guest01.aldotwidget.data.Quota
+import io.github.guest01.aldotwidget.data.UsageFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -66,6 +68,19 @@ internal object WidgetText {
 
     /** 회선 끝자리를 앞에 붙인다. 예: ("34**", "20:08 기준") → "34** · 20:08 기준" */
     fun withTag(tag: String?, text: String) = if (tag.isNullOrEmpty()) text else "$tag · $text"
+
+    /**
+     * 테더링(데이터 함께쓰기) 잔량을 한 줄로. 예: "테더링 15.5 GB"
+     * 요금제에 테더링 한도가 없는 응답이면 null (그 줄을 아예 그리지 않는다)
+     */
+    fun tethering(quota: Quota?): String? = quota?.let { "테더링 ${UsageFormat.dataKb(it.remaining)}" }
+
+    /**
+     * 2×1처럼 좌우가 좁은 칸용. 숫자와 단위 사이 공백을 빼서 두세 글자만큼 아끼다.
+     * 예: "테더링 15.5GB". 그래도 안 들어가면 위젯이 글자 크기를 한 단계 줄인다 (WidgetFit)
+     */
+    fun tetheringCompact(quota: Quota?): String? =
+        quota?.let { "테더링 " + UsageFormat.dataKb(it.remaining).replace(" ", "") }
 
     /** "5.7 GB" → ("5.7", "GB"). 1×1 고리 안에 숫자와 단위를 두 줄로 쓰기 위해 나눈다. */
     fun splitUnit(text: String): Pair<String, String> {

@@ -115,6 +115,10 @@ fun SettingsScreen(
     onThemeColorChange: (ThemeColor) -> Unit,
     widgetOpacity: WidgetOpacity,
     onWidgetOpacityChange: (WidgetOpacity) -> Unit,
+    widgetBgColor: String,
+    onWidgetBgColorChange: (String) -> Unit,
+    widgetTextColor: String,
+    onWidgetTextColorChange: (String) -> Unit,
     batteryOn: Boolean,
     onFixBattery: () -> Unit,
     notificationsOn: Boolean,
@@ -190,6 +194,20 @@ fun SettingsScreen(
                 ActionRow(R.drawable.ic_opacity, "위젯 배경 투명도") {
                     SegmentedPicker(WidgetOpacity.entries, widgetOpacity, { it.label }, onWidgetOpacityChange, cellPadding = 10.dp)
                 }
+                // 배경색·글씨색. 동그라미를 고르거나 #RRGGBB를 직접 넣는다
+                WidgetColorSetting(
+                    icon = R.drawable.ic_palette,
+                    title = "위젯 배경색",
+                    value = widgetBgColor,
+                    onSelect = onWidgetBgColorChange,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                WidgetColorSetting(
+                    icon = R.drawable.ic_palette,
+                    title = "위젯 글씨색",
+                    value = widgetTextColor,
+                    onSelect = onWidgetTextColorChange,
+                )
 
                 SectionTitle("도움", modifier = Modifier.padding(top = 20.dp))
                 LinkRow(

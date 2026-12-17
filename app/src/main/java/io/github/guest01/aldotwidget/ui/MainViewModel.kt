@@ -148,6 +148,22 @@ class MainViewModel(
         }
     }
 
+    /** 위젯 배경색(auto 또는 #rrggbb)을 저장하고 홈 화면 위젯을 바로 다시 그린다 */
+    fun setWidgetBgColor(value: String) {
+        viewModelScope.launch {
+            settingsStore.setWidgetBgColor(value)
+            sync.redrawWidgets()
+        }
+    }
+
+    /** 위젯 글씨색(auto 또는 #rrggbb)을 저장하고 홈 화면 위젯을 바로 다시 그린다 */
+    fun setWidgetTextColor(value: String) {
+        viewModelScope.launch {
+            settingsStore.setWidgetTextColor(value)
+            sync.redrawWidgets()
+        }
+    }
+
     /** 홈의 회선 칩. 고른 회선을 기억해서 다음에 열어도 그 회선부터 보여 준다 */
     fun selectHomeLine(entrId: String) {
         viewModelScope.launch { lineChoices.setHomeLine(entrId) }

@@ -24,11 +24,35 @@ class SettingsParsingTest {
             SettingsKeys.ONBOARDING_COMPLETED to true,
             SettingsKeys.THEME_COLOR to "ORANGE",
             SettingsKeys.WIDGET_OPACITY to "FIFTY",
+            SettingsKeys.WIDGET_BG_COLOR to "#12224a",
+            SettingsKeys.WIDGET_TEXT_COLOR to "#FFD43B",
         )
         assertEquals(
-            AppSettings(RefreshInterval.MINUTES_30, onboardingCompleted = true, ThemeColor.ORANGE, WidgetOpacity.FIFTY),
+            AppSettings(
+                RefreshInterval.MINUTES_30, onboardingCompleted = true, ThemeColor.ORANGE, WidgetOpacity.FIFTY,
+                widgetBgColor = "#12224a", widgetTextColor = "#ffd43b",
+            ),
             appSettingsFrom(prefs),
         )
+    }
+
+    @Test
+    fun `위젯 색은 auto가 기본이고 잘못된 값이면 auto로`() {
+        assertEquals(WidgetColor.AUTO, appSettingsFrom(emptyPreferences()).widgetBgColor)
+        assertEquals(WidgetColor.AUTO, appSettingsFrom(emptyPreferences()).widgetTextColor)
+        val broken = mutablePreferencesOf(
+            SettingsKeys.WIDGET_BG_COLOR to "black",
+            SettingsKeys.WIDGET_TEXT_COLOR to "#12345",
+        )
+        assertEquals(WidgetColor.AUTO, appSettingsFrom(broken).widgetBgColor)
+        assertEquals(WidgetColor.AUTO, appSettingsFrom(broken).widgetTextColor)
+        // 예전 버전에서 온 auto는 그대로 auto
+        val auto = mutablePreferencesOf(
+            SettingsKeys.WIDGET_BG_COLOR to "auto",
+            SettingsKeys.WIDGET_TEXT_COLOR to "AUTO",
+        )
+        assertEquals(WidgetColor.AUTO, appSettingsFrom(auto).widgetBgColor)
+        assertEquals(WidgetColor.AUTO, appSettingsFrom(auto).widgetTextColor)
     }
 
     @Test

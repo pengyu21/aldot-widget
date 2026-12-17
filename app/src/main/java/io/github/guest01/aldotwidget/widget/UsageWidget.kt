@@ -52,6 +52,7 @@ import androidx.glance.text.TextStyle
 import io.github.guest01.aldotwidget.AldotApp
 import io.github.guest01.aldotwidget.MainActivity
 import io.github.guest01.aldotwidget.R
+import io.github.guest01.aldotwidget.data.AppSettings
 import io.github.guest01.aldotwidget.data.LineLabels
 import io.github.guest01.aldotwidget.data.Quota
 import io.github.guest01.aldotwidget.data.RefreshPolicy
@@ -60,6 +61,7 @@ import io.github.guest01.aldotwidget.data.ThemeColor
 import io.github.guest01.aldotwidget.data.UsageFormat
 import io.github.guest01.aldotwidget.data.UsageSnapshot
 import io.github.guest01.aldotwidget.data.UsageState
+import io.github.guest01.aldotwidget.data.WidgetColor
 import io.github.guest01.aldotwidget.data.WidgetOpacity
 import io.github.guest01.aldotwidget.data.sampleSnapshot
 import java.time.Instant
@@ -98,8 +100,11 @@ class UsageWidget : GlanceAppWidget() {
             val state by container.usageStore.state.collectAsState(initial = null)
             val settings by container.settingsStore.settings.collectAsState(initial = initialSettings)
             val lineId by container.lineChoices.widgetLine(appWidgetId).collectAsState(initial = initialLine)
-            CompositionLocalProvider(LocalAccent provides accentOf(settings.themeColor)) {
-                UsageWidgetContent(state, lineId, appWidgetId, settings.widgetOpacity)
+            CompositionLocalProvider(
+                LocalAccent provides accentOf(settings.themeColor),
+                LocalInk provides paletteOf(settings),
+            ) {
+                UsageWidgetContent(state, lineId, appWidgetId)
             }
         }
     }
@@ -121,23 +126,27 @@ class UsageWidget : GlanceAppWidget() {
 /**
  * 시안의 고정 색. 폰이 다크 모드면 night 색을 쓴다 (런처가 알아서 바꿔 끼운다).
  * 강조색은 사용자가 고른 테마 색(LocalAccent)이고, 다크 모드에서는 같은 계열의 밝은 색이다.
+ * 글씨·보조 글씨·바탕선은 설정에서 직접 고른 색이 있으면 그 색으로 바뀔 수 있어서(LocalInk) 아래 함수로 만든다.
  */
-private object WidgetColors {
-    val text = ColorProvider(day = Color(0xFF191F28), night = Color(0xFFF2F4F6))
-    val sub = ColorProvider(day = Color(0xFF4E5968), night = Color(0xFFB0B8C1))
-    val track = ColorProvider(day = Color(0xFFE5E8EB), night = Color(0xFF3A414B))
-    val error = ColorProvider(day = Color(0xFFB42318), night = Color(0xFFFF8A80))
-}
+private fun cardColor(ink: WidgetColorSet) = ColorProvider(day = Color(ink.bgDay), night = Color(ink.bgNight))
+
+private fun textColor(ink: WidgetColorSet) = ColorProvider(day = Color(ink.textDay), night = Color(ink.textNight))
+
+private fun subColor(ink: WidgetColorSet) = ColorProvider(day = Color(ink.subDay), night = Color(ink.subNight))
+
+private fun trackColor(ink: WidgetColorSet) = ColorProvider(day = Color(ink.trackDay), night = Color(ink.trackNight))
+
+private fun errorColor(ink: WidgetColorSet) = ColorProvider(day = Color(ink.errorDay), night = Color(ink.errorNight))
 
 /**
- * 위젯 카드 색. 설정에서 고른 불투명도(100%·75%·50%·25%)를 알파로 곱한다.
- * 100%는 알파가 1이라 위젯 카드 색 그대로(= 예전과 같은 모양)이고,
- * 그보다 낮으면 카드가 비쳐서 뒤의 홈 화면 배경이 보인다.
+ * 카드 색·글씨색·보조 글씨색·바탕선 색을 설정에서 정한다.
+ * 불투명도(100%·75%·50%·25%)는 배경색의 알파로 곱해진다 (WidgetPalette).
  */
-private fun cardColor(opacity: WidgetOpacity) = ColorProvider(
-    day = Color(0xFFFFFFFF).copy(alpha = opacity.alpha),
-    night = Color(0xFF1F242C).copy(alpha = opacity.alpha),
-)
+private fun paletteOf(settings: AppSettings) =
+    WidgetPalette.of(settings.widgetBgColor, settings.widgetTextColor, settings.widgetOpacity)
+
+/** 사용자가 고른 글씨색·배경색 조합. 위젯 전체에 내려보낸다 (기본: 둘 다 자동 = 예전 모양) */
+private val LocalInk = staticCompositionLocalOf { WidgetPalette.of(WidgetColor.AUTO, WidgetColor.AUTO, WidgetOpacity.DEFAULT) }
 
 /** 사용자가 고른 테마 색(설정). 위젯 전체에 내려보낸다. */
 private val LocalAccent = staticCompositionLocalOf { accentOf(ThemeColor.DEFAULT) }
@@ -153,15 +162,16 @@ private class WidgetStatus(val failed: Boolean, val refreshing: Boolean, val lon
 /**
  * @param lineId 이 위젯에 고른 회선. null이면 대표회선 (회선이 하나뿐이거나 1.0.x에서 놓은 위젯)
  * @param appWidgetId 회선을 다시 고르는 화면을 열 때 쓴다. 위젯 목록 미리보기에서는 null
- * @param opacity 설정에서 고른 카드 불투명도 (기본 100%)
  */
 @Composable
 private fun UsageWidgetContent(
     state: UsageState?,
     lineId: String? = null,
     appWidgetId: Int? = null,
-    opacity: WidgetOpacity = WidgetOpacity.DEFAULT,
 ) {
+    // 설정에서 고른 배경색·불투명도·글씨색. 기본(둘 다 자동)이면 예전과 같은 색이다
+    val ink = LocalInk.current
+    val seeThrough = ((ink.bgDay ushr 24) and 0xFF) < 0xFF
     val size = LocalSize.current
     val layout = WidgetLayout.of(size)
     val tiny = layout == WidgetLayout.TINY
@@ -181,8 +191,8 @@ private fun UsageWidgetContent(
             // 100%면 예전처럼 시스템 위젯 배경을 같이 쓴다.
             // 반투명을 고르면 그 배경(불투명한 흰색·어두운 카드)이 뒤를 가려 카드가 비쳐 보이지 않으므로 빼고,
             // 카드 색만 알파로 칠한다 (모서리는 아래 launcherCorner가 그대로 둔다)
-            .then(if (opacity.seeThrough) GlanceModifier else GlanceModifier.appWidgetBackground())
-            .background(cardColor(opacity))
+            .then(if (seeThrough) GlanceModifier else GlanceModifier.appWidgetBackground())
+            .background(cardColor(ink))
             .launcherCorner()
             .clickable(
                 if (repick) actionStartIntent(LinePickerActivity.intent(context, appWidgetId!!))
@@ -215,8 +225,9 @@ private fun UsageWidgetContent(
                     WidgetLayout.SQUARE -> Square(snapshot, status, size)
                     WidgetLayout.WIDE -> Wide(snapshot, status, size)
                 }
-                // 1×1은 아래 시각 줄이 새로고침 버튼이다
-                if (!tiny) CornerRefresh(status.refreshing)
+                // 1×1은 아래 시각 줄이, 2×1은 라벨 줄 오른쪽이 새로고침 버튼이다.
+                // 2×2·4×2는 오른쪽 위에 따로 둔다
+                if (layout != WidgetLayout.TINY && layout != WidgetLayout.COMPACT) CornerRefresh(status.refreshing)
             }
         }
     }
@@ -278,33 +289,118 @@ private fun Tiny(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) {
 
 private val TINY_STATUS_HEIGHT = 20.dp
 
-/** 2×1: 왼쪽 고리(남은 %), 오른쪽 남은 용량과 상태 */
+/**
+ * 2×1: 왼쪽 고리(남은 %), 오른쪽 라벨·남은 용량·테더링·시각.
+ *
+ * 라벨("데이터")과 새로고침은 한 줄에 나란히 두어 아이콘이 글자를 덮을 자리를 없앴하고,
+ * 테더링·시각 줄은 칸 폭을 재어(WidgetFit) 2칸 폭(170dp)에서도 `…`로 잘리지 않는 크기로 그린다.
+ */
 @Composable
 private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) {
+    val context = LocalContext.current
+    val data = snapshot.data
+    val tethering = WidgetText.tetheringCompact(snapshot.tethering)
+    val ratio = data?.remainingRatio ?: 0f
+    // 낮은 2×1(일부 런처 ≈80dp)에서는 네 줄이 빠듯하므로 한 단계 작게 그린다
+    val tight = CompactLayout.tight(size)
+    // 고리는 오른쪽 글자 자리를 TEXT_MIN만큼 남기고 그만큼만 키운다
+    val ringSize = CompactLayout.ringSize(size)
+    val textWidth = CompactLayout.textWidth(size)
     Row(
-        modifier = GlanceModifier.fillMaxSize().padding(CONTENT_PADDING),
+        modifier = GlanceModifier.fillMaxSize().padding(horizontal = CompactLayout.H_PADDING, vertical = CompactLayout.V_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val data = snapshot.data
-        val ratio = data?.remainingRatio ?: 0f
-        Ring(ratio = ratio, size = minOf(64.dp, size.height - CONTENT_PADDING * 2), stroke = 7.dp) {
-            Text("${(ratio * 100).roundToInt()}%", style = valueStyle(13))
+        Ring(ratio = ratio, size = ringSize, stroke = 6.dp) {
+            Text("${(ratio * 100).roundToInt()}%", style = valueStyle(if (tight) 11 else 12), maxLines = 1)
         }
-        Spacer(GlanceModifier.width(12.dp))
-        Column {
-            Text("데이터 남음", style = subStyle(11))
+        Spacer(GlanceModifier.width(CompactLayout.GAP))
+        Column(GlanceModifier.width(textWidth)) {
+            // 첫 줄: 라벨 + 새로고침 나란히 (겹칠 자리가 없다)
+            Row(GlanceModifier.fillMaxWidth().height(CompactLayout.HEADER), verticalAlignment = Alignment.CenterVertically) {
+                Text("데이터", style = subStyle(if (tight) 10 else 11), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                CompactRefresh(status.refreshing)
+            }
             if (data == null) {
-                Text("정보 없음", style = valueStyle(20), maxLines = 1)
+                Text("정보 없음", style = valueStyle(if (tight) 15 else 17), maxLines = 1)
             } else {
-                // 좁은 폰의 2칸(≈179dp)에서는 고리 옆 글자 자리가 70dp 남짓이라 "100.7 GB"를 한 크기로 쓰면 "100.7 …"로 잘린다.
-                // 그래서 단위는 작게 따로 쓰고, 숫자가 다섯 글자 이상(100.7)이면 숫자도 한 단계 줄인다.
+                // 좁은 폭에서도 "100.7 GB"가 잘리지 않게 둘을 붙여 잰 폭으로 숫자 크기를 고른다
                 val (number, unit) = WidgetText.splitUnit(UsageFormat.dataKb(data.remaining))
+                val unitSp = if (tight) 11 else 12
+                val numberSp = WidgetFit.numberSp(
+                    context, number, unit, unitSp, textWidth,
+                    if (tight) listOf(17, 15, 13) else listOf(20, 18, 16, 14),
+                )
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(number, style = valueStyle(if (number.length >= 5) 18 else 20), maxLines = 1)
-                    Text(" $unit", style = valueStyle(13), maxLines = 1, modifier = GlanceModifier.padding(bottom = 2.dp))
+                    Text(number, style = valueStyle(numberSp), maxLines = 1)
+                    Text(" $unit", style = valueStyle(unitSp), maxLines = 1, modifier = GlanceModifier.padding(bottom = 2.dp))
                 }
             }
-            StatusLine(status, status.compact)
+            // 테더링 한도가 있는 요금제에만 한 줄 더 (기본 데이터와 따로 관리되는 양이라 따로 보여 준다)
+            if (tethering != null) {
+                val tetherSp = WidgetFit.sp(
+                    context, tethering, textWidth,
+                    if (tight) listOf(10, 9) else listOf(12, 11, 10, 9),
+                )
+                Text(tethering, style = subStyle(tetherSp), maxLines = 1)
+            }
+            // 기준 시각. 회선 끝자리가 붙어도 잘리지 않게 폭을 재어 크기를 고른다
+            val statusText = status.compact
+            val statusSp = WidgetFit.sp(
+                context, statusText, textWidth - if (status.failed && !status.refreshing) 14.dp else 0.dp,
+                if (tight) listOf(9, 8) else listOf(10, 9, 8),
+            )
+            StatusLine(status, statusText, statusSp)
+        }
+    }
+}
+
+/**
+ * 2×1 안의 자리 나누기. 화면 없이 재는 시험(CompactFitTest)이 같은 값을 쓰도록 한곳에 모았다.
+ * 2칸 폭 170dp면 고리 50dp, 오른쪽 글자 자리 88dp가 남는다.
+ */
+internal object CompactLayout {
+    val H_PADDING = 12.dp
+    val V_PADDING = 8.dp
+    val GAP = 8.dp
+    val RING = 50.dp
+    val RING_MIN = 32.dp
+    val TEXT_MIN = 78.dp
+
+    /** 라벨·새로고침이 놓이는 첫 줄 높이 */
+    val HEADER = 20.dp
+
+    /** 이보다 낮은 칸(일부 런처 ≈80dp)에서는 네 줄이 빠듯해 한 단계 작게 그린다 */
+    val ROOMY_HEIGHT = 96.dp
+
+    /** 고리 지름. 오른쪽 글자 자리를 TEXT_MIN만큼 남기고, 칸 높이를 넘지 않게 */
+    fun ringSize(size: DpSize): Dp = minOf(
+        RING,
+        size.height - V_PADDING * 2,
+        size.width - H_PADDING * 2 - GAP - TEXT_MIN,
+    ).coerceAtLeast(RING_MIN)
+
+    /** 오른쪽 글자(숫자·테더링·시각)가 쓸 수 있는 폭 */
+    fun textWidth(size: DpSize): Dp = size.width - H_PADDING * 2 - ringSize(size) - GAP
+
+    fun tight(size: DpSize): Boolean = size.height < ROOMY_HEIGHT
+}
+
+/** 2×1의 새로고침: 라벨 줄 오른쪽. 누르면 바로 갱신한다 */
+@Composable
+private fun CompactRefresh(refreshing: Boolean) {
+    Box(
+        modifier = GlanceModifier.size(20.dp).clickable(actionRunCallback<RefreshAction>()),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (refreshing) {
+            CircularProgressIndicator(GlanceModifier.size(14.dp), color = LocalAccent.current)
+        } else {
+            Image(
+                provider = ImageProvider(R.drawable.ic_refresh),
+                contentDescription = "새로고침",
+                modifier = GlanceModifier.size(16.dp),
+                colorFilter = ColorFilter.tint(subColor(LocalInk.current)),
+            )
         }
     }
 }
@@ -340,6 +436,11 @@ private fun Square(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) 
             SmallQuotaLine("음성", snapshot.voice, UsageFormat::voiceMinutes)
             Spacer(GlanceModifier.height(4.dp))
             SmallQuotaLine("문자", snapshot.sms, UsageFormat::smsCount)
+            // 테더링 한도가 있는 요금제에만 한 줄 더
+            if (snapshot.tethering != null) {
+                Spacer(GlanceModifier.height(4.dp))
+                SmallQuotaLine("테더링", snapshot.tethering, UsageFormat::dataKb)
+            }
         }
         Spacer(GlanceModifier.defaultWeight())
         StatusLine(status)
@@ -351,8 +452,13 @@ private fun Square(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) 
 private fun Wide(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) {
     Column(GlanceModifier.fillMaxSize().padding(CONTENT_PADDING)) {
         Row(GlanceModifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(snapshot.partnerName ?: "알닷", style = subStyle(12), maxLines = 1)
-            Spacer(GlanceModifier.width(8.dp))
+            Text(snapshot.partnerName ?: "알닷", style = subStyle(12), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+            // 넓은 위젯은 막대 세 줄에 테더링 막대까지 넣으면 세로가 모자라서, 위쪽 줄에 글자로 둔다
+            val tetheringText = WidgetText.tethering(snapshot.tethering)
+            if (tetheringText != null) {
+                Text(tetheringText, style = subStyle(11), maxLines = 1)
+                Spacer(GlanceModifier.width(8.dp))
+            }
             StatusLine(status)
         }
         // 남는 높이는 가운데에 두어 막대들이 아래 여백(16dp)에 붙게 한다
@@ -392,13 +498,13 @@ private fun QuotaRow(label: String, quota: Quota?, format: (Long) -> String, bar
 
 /** 상태 줄: 실패면 경고 아이콘 + 빨간 글자, 아니면 회색 글자 */
 @Composable
-private fun StatusLine(status: WidgetStatus, text: String = status.long) {
+private fun StatusLine(status: WidgetStatus, text: String = status.long, sizeSp: Int = 10) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (status.failed && !status.refreshing) {
             WarningIcon(11.dp)
             Spacer(GlanceModifier.width(3.dp))
         }
-        Text(text, style = statusStyle(status), maxLines = 1)
+        Text(text, style = statusStyle(status, sizeSp), maxLines = 1)
     }
 }
 
@@ -412,7 +518,7 @@ private fun StatusIcon(status: WidgetStatus, size: Dp) {
             provider = ImageProvider(R.drawable.ic_refresh),
             contentDescription = "새로고침",
             modifier = GlanceModifier.size(size),
-            colorFilter = ColorFilter.tint(WidgetColors.sub),
+            colorFilter = ColorFilter.tint(subColor(LocalInk.current)),
         )
     }
 }
@@ -423,7 +529,7 @@ private fun WarningIcon(size: Dp) {
         provider = ImageProvider(R.drawable.ic_warning),
         contentDescription = "갱신 실패",
         modifier = GlanceModifier.size(size),
-        colorFilter = ColorFilter.tint(WidgetColors.error),
+        colorFilter = ColorFilter.tint(errorColor(LocalInk.current)),
     )
 }
 
@@ -442,7 +548,7 @@ private fun CornerRefresh(refreshing: Boolean) {
                     provider = ImageProvider(R.drawable.ic_refresh),
                     contentDescription = "새로고침",
                     modifier = GlanceModifier.size(18.dp),
-                    colorFilter = ColorFilter.tint(WidgetColors.sub),
+                    colorFilter = ColorFilter.tint(subColor(LocalInk.current)),
                 )
             }
         }
@@ -460,7 +566,7 @@ private fun Ring(ratio: Float, size: Dp, stroke: Dp, content: @Composable () -> 
             provider = ImageProvider(RingBitmaps.track(sizePx, strokePx)),
             contentDescription = null,
             modifier = GlanceModifier.fillMaxSize(),
-            colorFilter = ColorFilter.tint(WidgetColors.track),
+            colorFilter = ColorFilter.tint(trackColor(LocalInk.current)),
         )
         Image(
             provider = ImageProvider(RingBitmaps.arc(sizePx, strokePx, ratio)),
@@ -475,7 +581,7 @@ private fun Ring(ratio: Float, size: Dp, stroke: Dp, content: @Composable () -> 
 /** 둥근 막대. 위젯 크기를 알고 있어서(SizeMode.Exact) 채운 길이를 dp로 계산한다. */
 @Composable
 private fun Bar(ratio: Float, width: Dp, height: Dp = 6.dp) {
-    Box(GlanceModifier.width(width).height(height).background(WidgetColors.track).cornerRadius(height / 2)) {
+    Box(GlanceModifier.width(width).height(height).background(trackColor(LocalInk.current)).cornerRadius(height / 2)) {
         val filled = width * ratio.coerceIn(0f, 1f)
         if (filled > 0.dp) {
             // 아주 짧으면 둥근 끝이 찌그러지지 않게 최소 길이를 막대 높이로 둔다
@@ -526,11 +632,14 @@ private const val MAX_FONT_SCALE = 1.15f
 
 @Composable
 private fun valueStyle(sizeSp: Int) =
-    TextStyle(color = WidgetColors.text, fontSize = widgetSp(sizeSp), fontWeight = FontWeight.Bold)
+    TextStyle(color = textColor(LocalInk.current), fontSize = widgetSp(sizeSp), fontWeight = FontWeight.Bold)
 
 @Composable
-private fun subStyle(sizeSp: Int) = TextStyle(color = WidgetColors.sub, fontSize = widgetSp(sizeSp))
+private fun subStyle(sizeSp: Int) = TextStyle(color = subColor(LocalInk.current), fontSize = widgetSp(sizeSp))
 
+/** 상태 줄. 실패면 경고 색, 아니면 보조 글씨색. sizeSp는 좁은 칸에서 한 단계 작게 쓸 때 보낸다 */
 @Composable
-private fun statusStyle(status: WidgetStatus) =
-    TextStyle(color = if (status.failed && !status.refreshing) WidgetColors.error else WidgetColors.sub, fontSize = widgetSp(10))
+private fun statusStyle(status: WidgetStatus, sizeSp: Int = 10) = TextStyle(
+    color = if (status.failed && !status.refreshing) errorColor(LocalInk.current) else subColor(LocalInk.current),
+    fontSize = widgetSp(sizeSp),
+)
