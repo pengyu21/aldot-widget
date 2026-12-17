@@ -97,7 +97,7 @@ class UsageMappingTest {
         val json = """
             {"useDataList":[
               {"order":1,"itemName":"월 기본 제공 데이터","alloValue":"1000","useValue":"100"},
-              {"order":2,"itemName":"Hot Spot 데 터 링","alloValue":"100","useValue":"10"},
+              {"order":2,"itemName":"Hot Spot 테 더 링","alloValue":"100","useValue":"10"},
               {"order":3,"itemName":"데이터 함께쓰기","alloValue":"200","useValue":"20"}
             ]}
         """.trimIndent()
