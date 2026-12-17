@@ -69,7 +69,7 @@ enum class WidgetOpacity(val alpha: Float, val label: String) {
     FIFTY(0.5f, "50%"),
     TWENTY_FIVE(0.25f, "25%");
 
-    /** 100%면 예전처럼 시스템 위젯 배경을 쓴다 (아래 widget 뷰의 설명 참고) */
+    /** 100%면 위젯이 시스템 위젯 배경을 함께 써서 예전과 같은 모양이고, 뒤가 비치지 않는다 */
     val seeThrough: Boolean get() = alpha < 1f
 
     companion object {
