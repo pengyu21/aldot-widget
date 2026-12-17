@@ -21,6 +21,7 @@ import io.github.guest01.aldotwidget.data.UsageSnapshot
 import io.github.guest01.aldotwidget.data.UsageState
 import io.github.guest01.aldotwidget.data.UsageStore
 import io.github.guest01.aldotwidget.data.UsageSync
+import io.github.guest01.aldotwidget.data.WidgetOpacity
 import io.github.guest01.aldotwidget.update.UpdateManager
 import io.github.guest01.aldotwidget.work.RefreshScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,6 +136,14 @@ class MainViewModel(
     fun setThemeColor(color: ThemeColor) {
         viewModelScope.launch {
             settingsStore.setThemeColor(color)
+            sync.redrawWidgets()
+        }
+    }
+
+    /** 위젯 배경 불투명도를 저장하고, 이미 놓인 위젯도 곧바로 다시 그린다 */
+    fun setWidgetOpacity(opacity: WidgetOpacity) {
+        viewModelScope.launch {
+            settingsStore.setWidgetOpacity(opacity)
             sync.redrawWidgets()
         }
     }

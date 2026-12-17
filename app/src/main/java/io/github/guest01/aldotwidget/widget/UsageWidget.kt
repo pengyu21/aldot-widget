@@ -60,6 +60,7 @@ import io.github.guest01.aldotwidget.data.ThemeColor
 import io.github.guest01.aldotwidget.data.UsageFormat
 import io.github.guest01.aldotwidget.data.UsageSnapshot
 import io.github.guest01.aldotwidget.data.UsageState
+import io.github.guest01.aldotwidget.data.WidgetOpacity
 import io.github.guest01.aldotwidget.data.sampleSnapshot
 import java.time.Instant
 import java.time.ZoneId
@@ -89,7 +90,7 @@ class UsageWidget : GlanceAppWidget() {
         // 런처가 알려 준 실제 크기 (레이아웃 기준값을 정할 때 참고). adb logcat -s AldotWidget
         Log.d(TAG, "sizes=${GlanceAppWidgetManager(context).getAppWidgetSizes(id)}")
         val container = (context.applicationContext as AldotApp).container
-        // 처음 그릴 때부터 고른 색과 회선이 나오도록 먼저 읽어 둔다
+        // 처음 그릴 때부터 고른 색과 불투명도, 회선이 나오도록 먼저 읽어 둔다
         val initialSettings = container.settingsStore.current()
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val initialLine = container.lineChoices.widgetLineNow(appWidgetId)
@@ -98,7 +99,7 @@ class UsageWidget : GlanceAppWidget() {
             val settings by container.settingsStore.settings.collectAsState(initial = initialSettings)
             val lineId by container.lineChoices.widgetLine(appWidgetId).collectAsState(initial = initialLine)
             CompositionLocalProvider(LocalAccent provides accentOf(settings.themeColor)) {
-                UsageWidgetContent(state, lineId, appWidgetId)
+                UsageWidgetContent(state, lineId, appWidgetId, settings.widgetOpacity)
             }
         }
     }
@@ -122,12 +123,21 @@ class UsageWidget : GlanceAppWidget() {
  * 강조색은 사용자가 고른 테마 색(LocalAccent)이고, 다크 모드에서는 같은 계열의 밝은 색이다.
  */
 private object WidgetColors {
-    val card = ColorProvider(day = Color(0xFFFFFFFF), night = Color(0xFF1F242C))
     val text = ColorProvider(day = Color(0xFF191F28), night = Color(0xFFF2F4F6))
     val sub = ColorProvider(day = Color(0xFF4E5968), night = Color(0xFFB0B8C1))
     val track = ColorProvider(day = Color(0xFFE5E8EB), night = Color(0xFF3A414B))
     val error = ColorProvider(day = Color(0xFFB42318), night = Color(0xFFFF8A80))
 }
+
+/**
+ * 위젯 카드 색. 설정에서 고른 불투명도(100%·75%·50%·25%)를 알파로 곱한다.
+ * 100%는 알파가 1이라 위젯 카드 색 그대로(= 예전과 같은 모양)이고,
+ * 그보다 낮으면 카드가 비쳐서 뒤의 홈 화면 배경이 보인다.
+ */
+private fun cardColor(opacity: WidgetOpacity) = ColorProvider(
+    day = Color(0xFFFFFFFF).copy(alpha = opacity.alpha),
+    night = Color(0xFF1F242C).copy(alpha = opacity.alpha),
+)
 
 /** 사용자가 고른 테마 색(설정). 위젯 전체에 내려보낸다. */
 private val LocalAccent = staticCompositionLocalOf { accentOf(ThemeColor.DEFAULT) }
@@ -143,9 +153,15 @@ private class WidgetStatus(val failed: Boolean, val refreshing: Boolean, val lon
 /**
  * @param lineId 이 위젯에 고른 회선. null이면 대표회선 (회선이 하나뿐이거나 1.0.x에서 놓은 위젯)
  * @param appWidgetId 회선을 다시 고르는 화면을 열 때 쓴다. 위젯 목록 미리보기에서는 null
+ * @param opacity 설정에서 고른 카드 불투명도 (기본 100%)
  */
 @Composable
-private fun UsageWidgetContent(state: UsageState?, lineId: String? = null, appWidgetId: Int? = null) {
+private fun UsageWidgetContent(
+    state: UsageState?,
+    lineId: String? = null,
+    appWidgetId: Int? = null,
+    opacity: WidgetOpacity = WidgetOpacity.DEFAULT,
+) {
     val size = LocalSize.current
     val layout = WidgetLayout.of(size)
     val tiny = layout == WidgetLayout.TINY
@@ -162,8 +178,11 @@ private fun UsageWidgetContent(state: UsageState?, lineId: String? = null, appWi
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .appWidgetBackground()
-            .background(WidgetColors.card)
+            // 100%면 예전처럼 시스템 위젯 배경을 같이 쓴다.
+            // 반투명을 고르면 그 배경(불투명한 흰색·어두운 카드)이 뒤를 가려 카드가 비쳐 보이지 않으므로 빼고,
+            // 카드 색만 알파로 칠한다 (모서리는 아래 launcherCorner가 그대로 둔다)
+            .then(if (opacity.seeThrough) GlanceModifier else GlanceModifier.appWidgetBackground())
+            .background(cardColor(opacity))
             .launcherCorner()
             .clickable(
                 if (repick) actionStartIntent(LinePickerActivity.intent(context, appWidgetId!!))
@@ -267,10 +286,8 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val data = snapshot.data
-        val tethering = snapshot.tethering
         val ratio = data?.remainingRatio ?: 0f
-        // 테더링 줄이 하나 더 들어가면 오른쪽 글자 자리가 좁아서, 고리를 조금 작게 그려 그만큼을 내준다
-        Ring(ratio = ratio, size = minOf(if (tethering != null) 56.dp else 64.dp, size.height - CONTENT_PADDING * 2), stroke = 7.dp) {
+        Ring(ratio = ratio, size = minOf(64.dp, size.height - CONTENT_PADDING * 2), stroke = 7.dp) {
             Text("${(ratio * 100).roundToInt()}%", style = valueStyle(13))
         }
         Spacer(GlanceModifier.width(12.dp))
@@ -283,18 +300,10 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
                 // 그래서 단위는 작게 따로 쓰고, 숫자가 다섯 글자 이상(100.7)이면 숫자도 한 단계 줄인다.
                 val (number, unit) = WidgetText.splitUnit(UsageFormat.dataKb(data.remaining))
                 Row(verticalAlignment = Alignment.Bottom) {
-                    // 네 줄(데이터·테더링·상태)이 되는 2×1에서는 큰 숫자를 한 단계 줄여야 맨 아래 상태 줄이 잘리지 않는다
-                    Text(
-                        number,
-                        style = valueStyle(if (number.length >= 5 || tethering != null) 18 else 20),
-                        maxLines = 1,
-                    )
+                    Text(number, style = valueStyle(if (number.length >= 5) 18 else 20), maxLines = 1)
                     Text(" $unit", style = valueStyle(13), maxLines = 1, modifier = GlanceModifier.padding(bottom = 2.dp))
                 }
             }
-            // 테더링 한도가 있는 요금제에만 한 줄 더 (기본 데이터와 따로 관리되는 양이라 따로 보여 준다)
-            val tetheringText = WidgetText.tethering(tethering)
-            if (tetheringText != null) Text(tetheringText, style = subStyle(10), maxLines = 1)
             StatusLine(status, status.compact)
         }
     }
@@ -331,10 +340,6 @@ private fun Square(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) 
             SmallQuotaLine("음성", snapshot.voice, UsageFormat::voiceMinutes)
             Spacer(GlanceModifier.height(4.dp))
             SmallQuotaLine("문자", snapshot.sms, UsageFormat::smsCount)
-            if (snapshot.tethering != null) {
-                Spacer(GlanceModifier.height(4.dp))
-                SmallQuotaLine("테더링", snapshot.tethering, UsageFormat::dataKb)
-            }
         }
         Spacer(GlanceModifier.defaultWeight())
         StatusLine(status)
@@ -346,13 +351,8 @@ private fun Square(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) 
 private fun Wide(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize) {
     Column(GlanceModifier.fillMaxSize().padding(CONTENT_PADDING)) {
         Row(GlanceModifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(snapshot.partnerName ?: "알닷", style = subStyle(12), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-            // 넓은 위젯은 막대 세 줄에 테더링 막대까지 넣으면 세로가 모자라서, 위쪽 줄에 글자로 둔다
-            val tetheringText = WidgetText.tethering(snapshot.tethering)
-            if (tetheringText != null) {
-                Text(tetheringText, style = subStyle(11), maxLines = 1)
-                Spacer(GlanceModifier.width(8.dp))
-            }
+            Text(snapshot.partnerName ?: "알닷", style = subStyle(12), maxLines = 1)
+            Spacer(GlanceModifier.width(8.dp))
             StatusLine(status)
         }
         // 남는 높이는 가운데에 두어 막대들이 아래 여백(16dp)에 붙게 한다

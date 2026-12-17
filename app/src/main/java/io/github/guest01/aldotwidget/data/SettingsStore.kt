@@ -54,7 +54,28 @@ data class AppSettings(
     /** 첫 로그인 뒤 단계별 안내(알림·배터리·위젯)를 끝냈는지. 한 번만 보여 준다. */
     val onboardingCompleted: Boolean = false,
     val themeColor: ThemeColor = ThemeColor.DEFAULT,
+    /** 홈 화면 위젯 카드의 불투명도. 낮추면 위젯 뒤 홈 화면이 비친다 */
+    val widgetOpacity: WidgetOpacity = WidgetOpacity.DEFAULT,
 )
+
+/**
+ * 위젯 카드의 불투명도. 화면에 보이는 비율 그대로 단계로 고른다 (100% = 지금처럼 불투명).
+ * alpha: 위젯 배경색에 곱하는 값. 100%에서 alpha를 1로 두고 그대로 곱해도 결과가 같아서
+ * 반투명을 고르지 않은 사람의 위젯은 예전과 똑같이 그려진다.
+ */
+enum class WidgetOpacity(val alpha: Float, val label: String) {
+    OPAQUE(1f, "100%"),
+    SEVENTY_FIVE(0.75f, "75%"),
+    FIFTY(0.5f, "50%"),
+    TWENTY_FIVE(0.25f, "25%");
+
+    /** 100%면 예전처럼 시스템 위젯 배경을 쓴다 (아래 widget 뷰의 설명 참고) */
+    val seeThrough: Boolean get() = alpha < 1f
+
+    companion object {
+        val DEFAULT = OPAQUE
+    }
+}
 
 /**
  * 저장된 값 → 설정. 저장된 이름이 지금 목록에 없으면(예: 없어진 "3시간" 주기, 바뀐 색 이름) 기본값으로 돌아간다.
@@ -68,12 +89,16 @@ internal fun appSettingsFrom(prefs: Preferences) = AppSettings(
     themeColor = prefs[SettingsKeys.THEME_COLOR]
         ?.let { name -> ThemeColor.entries.firstOrNull { it.name == name } }
         ?: ThemeColor.DEFAULT,
+    widgetOpacity = prefs[SettingsKeys.WIDGET_OPACITY]
+        ?.let { name -> WidgetOpacity.entries.firstOrNull { it.name == name } }
+        ?: WidgetOpacity.DEFAULT,
 )
 
 internal object SettingsKeys {
     val INTERVAL = stringPreferencesKey("refresh_interval")
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     val THEME_COLOR = stringPreferencesKey("theme_color")
+    val WIDGET_OPACITY = stringPreferencesKey("widget_opacity")
     val DEMO_MODE = booleanPreferencesKey("demo_mode")
     val SESSION_EXTENDED_AT = longPreferencesKey("session_extended_at")
 }
@@ -97,6 +122,10 @@ class SettingsStore(context: Context) {
 
     suspend fun setThemeColor(color: ThemeColor) {
         dataStore.edit { it[SettingsKeys.THEME_COLOR] = color.name }
+    }
+
+    suspend fun setWidgetOpacity(opacity: WidgetOpacity) {
+        dataStore.edit { it[SettingsKeys.WIDGET_OPACITY] = opacity.name }
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean = true) {

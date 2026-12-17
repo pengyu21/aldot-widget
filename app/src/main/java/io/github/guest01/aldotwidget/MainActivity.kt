@@ -182,6 +182,8 @@ private fun AldotRoot(
                         onRefreshIntervalChange = viewModel::setRefreshInterval,
                         themeColor = current.themeColor,
                         onThemeColorChange = viewModel::setThemeColor,
+                        widgetOpacity = current.widgetOpacity,
+                        onWidgetOpacityChange = viewModel::setWidgetOpacity,
                         batteryOn = ignoringBatteryOptimizations,
                         onFixBattery = { batteryLauncher.launch(batteryExemptionIntent(context)) },
                         notificationsOn = notificationsOn,

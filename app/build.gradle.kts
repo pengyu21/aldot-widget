@@ -25,9 +25,9 @@ android {
         minSdk = 26
         targetSdk = 37
         // 업데이트 확인은 versionCode(정수)로 새 버전인지 비교한다. 릴리스마다 1씩 올린다
-        // 포크 빌드(테더링 잔량 표시)는 7부터
-        versionCode = 7
-        versionName = "1.1.0-tethering"
+        // 포크 빌드(테더링 잔량 표시)는 7부터, 위젯 원복·반투명은 8
+        versionCode = 8
+        versionName = "1.1.1-tethering"
 
         // 업데이트 정보 파일 주소. 공개 저장소의 "최신 릴리스" 첨부 파일을 읽는다 (GitHub API는 쓰지 않는다: IP당 시간당 60번 제한).
         // 저장소가 아직 공개 전이거나 로컬 서버로 시험할 때는 -Paldot.updateUrl=... 로 바꿔 빌드한다.
@@ -89,6 +89,9 @@ android {
                 "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
                 "--enable-native-access=ALL-UNNAMED",
             )
+            // 시험용 임시 폴더 (환경에 따라 기본 /tmp에 파일을 못 만드는 경우가 있어 -Paldot.testTmp로 바꾼다)
+            val testTmp = project.findProperty("aldot.testTmp") as String?
+            if (testTmp != null) it.jvmArgs("-Djava.io.tmpdir=$testTmp")
         }
     }
 }

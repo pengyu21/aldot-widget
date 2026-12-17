@@ -83,6 +83,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -90,6 +91,7 @@ import io.github.guest01.aldotwidget.BuildConfig
 import io.github.guest01.aldotwidget.R
 import io.github.guest01.aldotwidget.data.RefreshInterval
 import io.github.guest01.aldotwidget.data.ThemeColor
+import io.github.guest01.aldotwidget.data.WidgetOpacity
 import io.github.guest01.aldotwidget.ui.main.MaxContentWidth
 import io.github.guest01.aldotwidget.ui.theme.AldotTheme
 import io.github.guest01.aldotwidget.ui.theme.ThemeColorPicker
@@ -111,6 +113,8 @@ fun SettingsScreen(
     onRefreshIntervalChange: (RefreshInterval) -> Unit,
     themeColor: ThemeColor,
     onThemeColorChange: (ThemeColor) -> Unit,
+    widgetOpacity: WidgetOpacity,
+    onWidgetOpacityChange: (WidgetOpacity) -> Unit,
     batteryOn: Boolean,
     onFixBattery: () -> Unit,
     notificationsOn: Boolean,
@@ -181,6 +185,10 @@ fun SettingsScreen(
                 ActionRow(R.drawable.ic_palette, "테마 색") {
                     // 동그라미(24dp)는 누르는 영역(44dp) 가운데 있어서, 마지막 동그라미가 오른쪽 줄에 맞도록 민다
                     ThemeColorPicker(themeColor, onThemeColorChange, Modifier.offset(x = 10.dp))
+                }
+                // 배경 투명도. 칸이 네 개라 한 줄에 다 안 들어가면 오른쪽 고르는 칸이 이름 아래로 내려간다
+                ActionRow(R.drawable.ic_opacity, "위젯 배경 투명도") {
+                    SegmentedPicker(WidgetOpacity.entries, widgetOpacity, { it.label }, onWidgetOpacityChange, cellPadding = 10.dp)
                 }
 
                 SectionTitle("도움", modifier = Modifier.padding(top = 20.dp))
@@ -544,7 +552,7 @@ private fun LinkButton(label: String, icon: Int, onClick: () -> Unit, modifier: 
  * 보이는 칸은 34dp지만 누르는 영역은 48dp로 넓히고, 바탕(40dp)은 그 가운데에 그린다.
  */
 @Composable
-private fun <T> SegmentedPicker(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+private fun <T> SegmentedPicker(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, cellPadding: Dp = 12.dp) {
     val colors = AldotTheme.colors
     Row(
         Modifier
@@ -574,7 +582,7 @@ private fun <T> SegmentedPicker(options: List<T>, selected: T, label: (T) -> Str
                         .then(if (on) Modifier.shadow(2.dp, shape) else Modifier)
                         .clip(shape)
                         .background(if (on) colors.raised else Color.Transparent)
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = cellPadding),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
