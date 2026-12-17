@@ -1,19 +1,13 @@
 package io.github.guest01.aldotwidget.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -28,21 +22,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.guest01.aldotwidget.R
 import io.github.guest01.aldotwidget.data.ThemeColor
+import io.github.guest01.aldotwidget.data.WidgetColor
 import io.github.guest01.aldotwidget.ui.theme.AldotTheme
 
 /**
  * 테마 색 고르기 (설정 → 꾸미기). 앱과 홈 화면 위젯의 강조색(위젯의 고리 그래프·막대)이 함께 바뀐다.
  *
- * 이름 줄 아래에 프리셋 8색 동그라미를 늘어놓고, 맨 뒤가 '직접 입력'(#RRGGBB)이다.
- * 프리셋에 없는 색을 넣었으면 그 색도 동그라미로 하나 보여 준다. 고르면 바로 저장되고 위젯이 다시 그려진다.
+ * 이름 줄 아래에 선명한 색 프리셋 16색을 두 줄로 늘어놓고, 맨 아랫줄에 '더 많은 색'을 둔다.
+ * '더 많은 색'을 누르면 채도×밝기 팔레트 + 무지개 색상 막대가 있는 컬러 피커가 열린다 (코드 입력 아님).
+ * 프리셋에 없는 색을 골랐으면 그 색도 동그라미로 하나 보여 준다. 고르면 바로 저장되고 위젯이 다시 그려진다.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ThemeColorSetting(
     icon: Int = R.drawable.ic_palette,
@@ -50,15 +43,18 @@ internal fun ThemeColorSetting(
     value: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** 컬러 피커의 미리보기 카드에 쓸 지금 위젯 색 */
+    widgetBgColor: String = WidgetColor.AUTO,
+    widgetTextColor: String = WidgetColor.AUTO,
 ) {
     val colors = AldotTheme.colors
-    var showHexDialog by rememberSaveable { mutableStateOf(false) }
+    var showPicker by rememberSaveable { mutableStateOf(false) }
     val current = ThemeColor.parse(value)
     // 프리셋에 없는 직접 고른 색이면 동그라미를 하나 더 보여 준다
     val custom = current.takeIf { ThemeColor.presetLabel(it) == null }
-    // 동그라미는 지금 화면(밝게·어둡게)에서 실제로 쓰일 색으로 보여 준다
-    val dark = colors.isDark
-    fun swatch(hex: String) = Color(if (dark) ThemeColor.night(hex) else ThemeColor.day(hex))
+    // 동그라미는 고른 색 그대로 보여 준다 (쨍한 색이 파스텔처럼 보이지 않게).
+    // 실제 앱·위젯에 쓰이는 모습은 위의 '위젯 미리보기'와 컬러 피커 안 미리보기에서 확인한다
+    fun swatch(hex: String) = argb(WidgetColor.rgb(hex) ?: 0)
 
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -77,50 +73,28 @@ internal fun ThemeColorSetting(
                 fontSize = 13.sp, lineHeight = 18.sp, color = colors.sub,
             )
         }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(start = 44.dp, top = 6.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            ThemeColor.Preset.entries.forEach { preset ->
-                ColorChip(
-                    selected = current == preset.value,
-                    label = preset.label,
-                    onClick = { onSelect(preset.value) },
-                ) {
-                    Box(Modifier.size(24.dp).clip(CircleShape).background(swatch(preset.value)))
-                }
-            }
-            if (custom != null) {
-                ColorChip(selected = true, label = "직접 고른 색 $custom", onClick = {}) {
-                    Box(Modifier.size(24.dp).clip(CircleShape).background(swatch(custom)))
-                }
-            }
-            // 직접 입력: HEX를 넣는 창을 연다
-            Row(
-                Modifier
-                    .heightIn(min = 34.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, colors.line, CircleShape)
-                    .clickable(role = Role.Button) { showHexDialog = true }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("직접 입력", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = colors.accent)
-            }
-        }
+        ColorPresetGrid(
+            selected = current,
+            onSelect = onSelect,
+            swatch = { swatch(it) },
+            custom = custom,
+            onMore = { showPicker = true },
+            modifier = Modifier.padding(start = 44.dp, top = 6.dp),
+        )
     }
 
-    if (showHexDialog) {
-        HexColorDialog(
-            title = "$title 직접 입력",
+    if (showPicker) {
+        ColorPickerDialog(
+            title = "$title 고르기",
             initial = current,
-            hint = "앱과 위젯에 쓸 색을 #RRGGBB 형식으로 적어 주세요. 예: #0B7A55",
-            onDismiss = { showHexDialog = false },
+            target = PreviewTarget.THEME,
+            themeColor = current,
+            bgColor = widgetBgColor,
+            textColor = widgetTextColor,
+            onDismiss = { showPicker = false },
             onConfirm = {
                 onSelect(it)
-                showHexDialog = false
+                showPicker = false
             },
         )
     }

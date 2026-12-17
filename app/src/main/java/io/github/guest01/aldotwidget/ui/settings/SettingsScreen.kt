@@ -184,21 +184,36 @@ fun SettingsScreen(
                 StatusRow(R.drawable.ic_bell, "로그인 만료 알림", notificationsOn, onFixNotifications)
 
                 SectionTitle("꾸미기", modifier = Modifier.padding(top = 20.dp))
-                // 테마 색(앱·위젯의 강조색, 위젯 고리 그래프). 프리셋 8색 또는 #RRGGBB 직접 입력
+                // 지금 고른 색으로 2×1 위젯이 어떻게 보일지 바로 보여 준다. 색을 고르면 여기가 함께 바뀐다
+                WidgetMiniPreview(
+                    themeColor = themeColor,
+                    bgColor = widgetBgColor,
+                    textColor = widgetTextColor,
+                    opacity = widgetOpacity,
+                    label = "위젯 미리보기",
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+                // 테마 색(앱·위젯의 강조색, 위젯 고리 그래프). 프리셋 16색 또는 컬러 피커
                 ThemeColorSetting(
                     value = themeColor,
                     onSelect = onThemeColorChange,
+                    widgetBgColor = widgetBgColor,
+                    widgetTextColor = widgetTextColor,
+                    modifier = Modifier.padding(top = 10.dp),
                 )
                 // 배경 투명도. 칸이 네 개라 한 줄에 다 안 들어가면 오른쪽 고르는 칸이 이름 아래로 내려간다
                 ActionRow(R.drawable.ic_opacity, "위젯 배경 투명도") {
                     SegmentedPicker(WidgetOpacity.entries, widgetOpacity, { it.label }, onWidgetOpacityChange, cellPadding = 10.dp)
                 }
-                // 배경색·글씨색. 동그라미를 고르거나 #RRGGBB를 직접 넣는다
+                // 배경색·글씨색. 동그라미를 고르거나 '더 많은 색'으로 팔레트를 연다
                 WidgetColorSetting(
                     icon = R.drawable.ic_palette,
                     title = "위젯 배경색",
                     value = widgetBgColor,
                     onSelect = onWidgetBgColorChange,
+                    themeColor = themeColor,
+                    otherColor = widgetTextColor,
+                    target = PreviewTarget.WIDGET_BG,
                     modifier = Modifier.padding(top = 4.dp),
                 )
                 WidgetColorSetting(
@@ -206,6 +221,9 @@ fun SettingsScreen(
                     title = "위젯 글씨색",
                     value = widgetTextColor,
                     onSelect = onWidgetTextColorChange,
+                    themeColor = themeColor,
+                    otherColor = widgetBgColor,
+                    target = PreviewTarget.WIDGET_TEXT,
                 )
 
                 SectionTitle("도움", modifier = Modifier.padding(top = 20.dp))

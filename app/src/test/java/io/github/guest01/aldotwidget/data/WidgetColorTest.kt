@@ -50,11 +50,20 @@ class WidgetColorTest {
 
     @Test
     fun `프리셋 이름을 찾는다`() {
-        assertEquals("네이비", WidgetColor.presetLabel("#12224A"))
+        assertEquals("네이비", WidgetColor.presetLabel("#24408E"))
         assertEquals("화이트", WidgetColor.presetLabel("#FFFFFF"))
+        assertEquals("차콜", WidgetColor.presetLabel("#1f242c"))
+        assertEquals("핑크", WidgetColor.presetLabel("#FF3D8B"))
+        // 예전 프리셋 중 지금 목록에 없는 색은 '직접 고른 색'
+        assertNull(WidgetColor.presetLabel("#12224A"))
         assertNull(WidgetColor.presetLabel("#123456"))
         assertNull(WidgetColor.presetLabel(null))
         // 프리셋 값 자체가 모두 정규 형식이다
-        WidgetColor.Preset.entries.forEach { assertEquals(it.value, WidgetColor.parse(it.value)) }
+        WidgetColor.presets.forEach { assertEquals(it.value, WidgetColor.parse(it.value)) }
+    }
+
+    @Test
+    fun `테마 색과 같은 열여섯 색을 쓴다`() {
+        assertEquals(ColorPresets.Preset.entries, WidgetColor.presets)
     }
 }

@@ -32,8 +32,10 @@ data class AppColors(
     val raised: Color,
     /** 버튼 바탕. 흰 글자가 올라간다 */
     val button: Color,
-    /** 강조 글자·막대·아이콘. 다크 모드에서는 어두운 바탕에서 읽히는 밝은 파랑 */
+    /** 강조 글자·아이콘. 다크 모드에서는 어두운 바탕에서 읽히는 밝은 파랑 */
     val accent: Color,
+    /** 고리 그래프·막대 채움처럼 글자가 아닌 색면. accent보다 쨍하고 밝다 */
+    val graph: Color,
     val warn: Color,
     val warnBg: Color,
 )
@@ -52,6 +54,7 @@ val LightAppColors = AppColors(
     raised = Color(0xFFFFFFFF),
     button = Color(0xFF1B64DA),
     accent = Color(0xFF1B64DA),
+    graph = Color(0xFF1B64DA),
     warn = Color(0xFFB42318),
     warnBg = Color(0xFFFEF3F2),
 )
@@ -70,6 +73,7 @@ val DarkAppColors = AppColors(
     raised = Color(0xFF262B34),
     button = Color(0xFF1B64DA),
     accent = Color(0xFF7FB0FF),
+    graph = Color(0xFF7FB0FF),
     warn = Color(0xFFFF8A80),
     warnBg = Color(0xFF2C1B1B),
 )

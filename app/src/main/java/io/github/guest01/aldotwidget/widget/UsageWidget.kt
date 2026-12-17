@@ -152,8 +152,8 @@ private val LocalInk = staticCompositionLocalOf { WidgetPalette.of(WidgetColor.A
 /** 사용자가 고른 테마 색(설정). 위젯 전체에 내려보낸다. */
 private val LocalAccent = staticCompositionLocalOf { accentOf(ThemeColor.DEFAULT) }
 
-/** 고른 테마 색. 밝은 화면은 진한 색, 어두운 화면은 같은 계열의 밝은 색 */
-private fun accentOf(color: String) = ColorProvider(day = Color(ThemeColor.day(color)), night = Color(ThemeColor.night(color)))
+/** 고른 테마 색. 밝은 화면은 쨍한 색(고리·막대), 어두운 화면은 같은 계열의 밝은 색 */
+private fun accentOf(color: String) = ColorProvider(day = Color(ThemeColor.graph(color)), night = Color(ThemeColor.night(color)))
 
 /**
  * 아래쪽 상태 줄에 필요한 값.

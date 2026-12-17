@@ -231,7 +231,7 @@ private fun WidgetPreview(line: Line?, snapshot: UsageSnapshot?, lines: List<Lin
                     val arcSize = Size(size.width - stroke, size.height - stroke)
                     drawArc(colors.line, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
                     if (ratio > 0f) {
-                        drawArc(colors.accent, -90f, 360f * ratio, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                        drawArc(colors.graph, -90f, 360f * ratio, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
                     }
                 }
                 Text("${(ratio * 100).roundToInt()}%", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = colors.text)

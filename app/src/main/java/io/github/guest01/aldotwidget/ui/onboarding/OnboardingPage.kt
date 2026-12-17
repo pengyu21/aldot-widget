@@ -182,7 +182,7 @@ internal fun PictureRing(size: Dp, stroke: Dp, ratio: Float = 0.38f, content: @C
             val topLeft = Offset(width / 2, width / 2)
             val arcSize = Size(this.size.width - width, this.size.height - width)
             drawArc(colors.line, 0f, 360f, false, topLeft, arcSize, style = Stroke(width))
-            drawArc(colors.accent, -90f, 360f * ratio, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
+            drawArc(colors.graph, -90f, 360f * ratio, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
         }
         content()
     }

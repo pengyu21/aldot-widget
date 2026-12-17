@@ -137,7 +137,7 @@ private fun SquarePicture(fill: Float) {
         Text("데이터 남음", fontSize = pictureSp(9), color = colors.sub, modifier = Modifier.padding(top = 4.dp))
         Text("5.7 GB", fontSize = pictureSp(20), lineHeight = pictureSp(24), fontWeight = FontWeight.ExtraBold, color = colors.text)
         Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(colors.line)) {
-            Box(Modifier.fillMaxWidth(0.38f * fill).fillMaxHeight().clip(CircleShape).background(colors.accent))
+            Box(Modifier.fillMaxWidth(0.38f * fill).fillMaxHeight().clip(CircleShape).background(colors.graph))
         }
         PictureLine("음성", "212분", Modifier.padding(top = 9.dp))
         PictureLine("문자", "88건", Modifier.padding(top = 3.dp))

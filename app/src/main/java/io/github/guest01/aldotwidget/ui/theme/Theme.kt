@@ -35,6 +35,8 @@ internal fun appColors(darkTheme: Boolean, themeColor: String): AppColors {
     return base.copy(
         button = day,
         accent = accent,
+        // 고리 그래프·색 동그라미는 글자보다 쨍한 색 (고른 색이 그대로 살아난다)
+        graph = Color(if (darkTheme) ThemeColor.night(themeColor) else ThemeColor.graph(themeColor)),
         stage = tint(base.bg, accent, if (darkTheme) 0.14f else 0.10f),
     )
 }

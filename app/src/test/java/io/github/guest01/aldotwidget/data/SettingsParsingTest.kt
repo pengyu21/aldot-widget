@@ -29,7 +29,7 @@ class SettingsParsingTest {
         )
         assertEquals(
             AppSettings(
-                RefreshInterval.MINUTES_30, onboardingCompleted = true, ThemeColor.Preset.ORANGE.value, WidgetOpacity.FIFTY,
+                RefreshInterval.MINUTES_30, onboardingCompleted = true, "#c2410c", WidgetOpacity.FIFTY,
                 widgetBgColor = "#12224a", widgetTextColor = "#ffd43b",
             ),
             appSettingsFrom(prefs),
@@ -40,7 +40,7 @@ class SettingsParsingTest {
     fun `예전 버전이 저장한 테마 색 이름도 그 색으로 읽는다`() {
         // 1.1.2까지는 enum 이름("BLUE"·"ORANGE")을 저장했다
         assertEquals("#1b64da", appSettingsFrom(mutablePreferencesOf(SettingsKeys.THEME_COLOR to "BLUE")).themeColor)
-        assertEquals("#c2410c", appSettingsFrom(mutablePreferencesOf(SettingsKeys.THEME_COLOR to "ORANGE")).themeColor)
+        assertEquals("#ff8a00", appSettingsFrom(mutablePreferencesOf(SettingsKeys.THEME_COLOR to "ORANGE")).themeColor)
         // 프리셋에 없는 직접 고른 색도 그대로
         assertEquals("#7a3ec8", appSettingsFrom(mutablePreferencesOf(SettingsKeys.THEME_COLOR to "#7A3EC8")).themeColor)
     }
@@ -69,7 +69,7 @@ class SettingsParsingTest {
         // 3시간 주기는 로그인이 2시간이면 풀려서 없앴다. 그 전에 고른 사람의 설정이 남아 있을 수 있다
         val prefs = mutablePreferencesOf(
             SettingsKeys.INTERVAL to "HOURS_3",
-            SettingsKeys.THEME_COLOR to "CORAL",
+            SettingsKeys.THEME_COLOR to "MAGENTA",
             SettingsKeys.WIDGET_OPACITY to "TEN",
         )
         val settings = appSettingsFrom(prefs)

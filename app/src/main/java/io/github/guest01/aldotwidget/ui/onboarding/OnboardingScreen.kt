@@ -450,7 +450,7 @@ private fun WidgetOption(choice: WidgetChoice, selected: Boolean, onClick: () ->
                         Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("5.7 GB", fontSize = pictureSp(10), fontWeight = FontWeight.ExtraBold, color = colors.text, maxLines = 1)
                             Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(colors.line)) {
-                                Box(Modifier.fillMaxWidth(0.38f).fillMaxHeight().clip(CircleShape).background(colors.accent))
+                                Box(Modifier.fillMaxWidth(0.38f).fillMaxHeight().clip(CircleShape).background(colors.graph))
                             }
                             Box(Modifier.fillMaxWidth(0.7f).padding(top = 3.dp).height(3.dp).clip(CircleShape).background(colors.line))
                             Box(Modifier.fillMaxWidth(0.55f).height(3.dp).clip(CircleShape).background(colors.line))

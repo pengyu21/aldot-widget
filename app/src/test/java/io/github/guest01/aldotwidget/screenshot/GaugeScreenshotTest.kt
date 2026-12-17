@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.guest01.aldotwidget.data.Quota
+import io.github.guest01.aldotwidget.data.ColorPresets
 import io.github.guest01.aldotwidget.data.ThemeColor
 import io.github.guest01.aldotwidget.ui.LocalReduceMotion
 import io.github.guest01.aldotwidget.ui.main.Gauge
@@ -29,7 +30,7 @@ class GaugeScreenshotTest : ScreenshotTest() {
 
     private fun gb(value: Double) = (value * 1024 * 1024).toLong()
 
-    private fun gauges(name: String, fontScale: Float = 1f, themeColor: String = ThemeColor.Preset.ORANGE.value) {
+    private fun gauges(name: String, fontScale: Float = 1f, themeColor: String = ColorPresets.Preset.ORANGE.value) {
         val cases = listOf(
             Quota(total = gb(15.0), used = gb(15.0) - gb(5.7)), // 평소 (기존 디자인 그대로여야 함)
             Quota(total = gb(15.0), used = gb(15.0) - gb(15.0)), // 다 남음, 네 글자
@@ -65,5 +66,5 @@ class GaugeScreenshotTest : ScreenshotTest() {
     fun gaugeLargeFont() = gauges("gauge_numbers_font130", fontScale = 1.3f)
 
     @Test
-    fun gaugeBlue() = gauges("gauge_numbers_blue", themeColor = ThemeColor.Preset.BLUE.value)
+    fun gaugeBlue() = gauges("gauge_numbers_blue", themeColor = ColorPresets.Preset.BLUE.value)
 }

@@ -746,7 +746,7 @@ private fun Donut(ratio: Float, size: Dp, stroke: Dp) {
         drawArc(colors.line, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(width))
         if (ratio > 0f) {
             drawArc(
-                colors.accent, -90f, 360f * ratio.coerceAtMost(1f), useCenter = false,
+                colors.graph, -90f, 360f * ratio.coerceAtMost(1f), useCenter = false,
                 topLeft = topLeft, size = arcSize, style = Stroke(width, cap = StrokeCap.Round),
             )
         }
