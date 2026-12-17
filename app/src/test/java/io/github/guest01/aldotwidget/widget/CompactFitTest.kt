@@ -136,17 +136,17 @@ class CompactFitTest {
     }
 
     /**
-     * 자리 나누기: 2칸 170dp에서 고리 64dp(예전 50dp), 글자 자리 74dp.
+     * 자리 나누기: 2칸 170dp에서 고리 64dp(글자 자리 때문에), 179dp에서 고리 73dp(칸 높이까지 남는 폭을 고리가 쓴다).
      * 고리를 키우는 만큼 글자 자리가 줄지만, 위 시험들이 그 폭에서도 잘리지 않는 것을 확인한다.
      */
     @Test
     fun `2칸 폭에서 자리 나누기`() {
         assertEquals(74f, CompactLayout.textWidth(size(170)).value, 0.01f)
-        assertEquals(83f, CompactLayout.textWidth(size(179)).value, 0.01f)
+        assertEquals(74f, CompactLayout.textWidth(size(179)).value, 0.01f)
         assertEquals(64f, CompactLayout.ringSize(size(170)).value, 0.01f)
-        assertEquals(64f, CompactLayout.ringSize(size(179)).value, 0.01f)
-        // 실기기 사진(179dp) 높이 101dp에서도 칸 높이에 걸리지 않고 64dp까지 커진다
-        assertEquals(64f, CompactLayout.ringSize(DpSize(179.dp, 101.dp)).value, 0.01f)
+        assertEquals(73f, CompactLayout.ringSize(size(179)).value, 0.01f)
+        // 실기기 사진(폭 179dp·높이 101dp)에서도 폭이 허락하는 73dp까지 커진다
+        assertEquals(73f, CompactLayout.ringSize(DpSize(179.dp, 101.dp)).value, 0.01f)
         // 아주 좁은 2칸(140dp)에서는 고리를 줄여 글자 자리를 74dp 지킨다
         assertEquals(34f, CompactLayout.ringSize(size(140)).value, 0.01f)
         assertEquals(74f, CompactLayout.textWidth(size(140)).value, 0.01f)
@@ -154,6 +154,29 @@ class CompactFitTest {
         assertEquals(64f, CompactLayout.ringSize(DpSize(170.dp, 80.dp)).value, 0.01f)
         assertEquals(58f, CompactLayout.ringSize(DpSize(170.dp, 74.dp)).value, 0.01f)
         assertTrue(CompactLayout.ringSize(DpSize(170.dp, 70.dp)) < 60.dp)
+    }
+
+    /**
+     * 1.1.5의 고리 확대: 폭이 넉넉한 실기기 칸(사진 기준 폭 약 218dp·높이 약 111dp)에서는
+     * 칸 높이를 다 쓴 고리가 나온다 (1.1.4까지는 64dp에 막혀 위아래 여백이 컸다).
+     * 오른쪽 글자 자리(neededText)는 그래도 지킨다.
+     */
+    @Test
+    fun `높고 넓은 칸에서는 고리가 칸 높이까지 커진다`() {
+        val ctx = contextAt(1f)
+        val needed = CompactLayout.neededTextWidth(ctx, "81.4", "GB", "테더링 15.5GB", "06:04 기준", tight = false)
+        // 실기기 사진에서 재어 본 칸 (2×1 확대 위젯)
+        assertEquals(95f, CompactLayout.ringSize(DpSize(218.dp, 111.dp), needed).value, 0.5f)
+        // 글자 자리는 폭에서 고리를 빼고 남는 만큼 그대로 확보된다
+        val textWidth = CompactLayout.textWidth(DpSize(218.dp, 111.dp), needed)
+        assertTrue("글자 자리 ${textWidth}dp < 필요 ${needed}dp", textWidth >= needed)
+        // 폰 글자를 키운 화면에서도(115%) 고리가 칸 높이에 맞춰 커진다
+        val needed115 = CompactLayout.neededTextWidth(contextAt(1.15f), "81.4", "GB", "테더링 15.5GB", "06:04 기준", tight = false)
+        val ring115 = CompactLayout.ringSize(DpSize(218.dp, 111.dp), needed115)
+        assertTrue("115%에서 고리 ${ring115}dp", ring115 >= 80.dp)
+        // 커진 고리에는 선도 굵고 퍼센트 글자도 크다
+        assertEquals(10, CompactLayout.stroke(ring115).value.toInt())
+        assertTrue(CompactLayout.ringValueSp(ring115, tight = false) >= 15)
     }
 
     /** 테더링이 100GB를 넘는 날(폰 글자 115%)에는 고리를 조금 줄여 글자 자리를 넓힌다 */

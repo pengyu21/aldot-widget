@@ -294,7 +294,8 @@ private val TINY_STATUS_HEIGHT = 20.dp
 /**
  * 2×1: 왼쪽 고리(남은 %), 오른쪽 라벨·남은 용량·테더링·시각.
  *
- * 고리는 오른쪽 글자가 들어갈 자리(TEXT_MIN)를 지키는 만큼 키운다 (2칸 170dp에서 64dp, 예전 50dp).
+ * 고리는 오른쪽 글자가 들어갈 자리(TEXT_MIN)를 지키는 만큼, 그리고 칸 세로 높이가 허락하는 만큼 키운다
+ * (1.1.5부터 64dp 상한을 풀었다. 폭이 넓은 칸에서는 칸 높이만큼 커져 위아래 여백이 거의 없다).
  * 라벨("데이터")과 새로고침은 한 줄에 나란히 두고, 네 줄은 칸 높이를 나눠 가지며 꽉 차게 놓는다.
  * 테더링·시각 줄은 칸 폭을 재어(WidgetFit) 2칸 폭(170dp)에서도 `…`로 잘리지 않는 크기로 그린다.
  */
@@ -372,7 +373,8 @@ private fun Compact(snapshot: UsageSnapshot, status: WidgetStatus, size: DpSize)
 
 /**
  * 2×1 안의 자리 나누기. 화면 없이 재는 시험(CompactFitTest)이 같은 값을 쓰도록 한곳에 모았다.
- * 2칸 폭 170dp면 고리 64dp, 오른쪽 글자 자리 74dp가 남는다 (179dp는 83dp).
+ * 고리는 칸 세로 높이와 오른쪽 글자 자리(neededTextWidth)를 지키고 남는 폭 중 작은 값까지 키운다
+ * (2칸 170dp는 글자 자리 때문에 64dp, 179dp는 73dp, 폭 218dp·높이 111dp 실기기 칸은 95dp).
  * 테더링이 100GB를 넘는 날처럼 글자가 길면 고리를 조금 줄여 글자 자리를 넓힌다 (neededTextWidth).
  */
 internal object CompactLayout {
@@ -380,8 +382,8 @@ internal object CompactLayout {
     val V_PADDING = 8.dp
     val GAP = 8.dp
 
-    /** 고리 지름. 2칸 폭에서 글자 자리를 지키는 선에서 가장 크게 (1.1.0 수준으로 키웠다) */
-    val RING = 64.dp
+    /** 고리 지름의 상한. 칸이 높고 폭이 넉넉하면 이 안에서 칸 높이만큼 키운다 (1.1.4까지의 64dp 고정 상한을 풀었다) */
+    val RING_MAX = 110.dp
     val RING_MIN = 32.dp
 
     /** 오른쪽 글자 자리에 늘 남겨 두는 최소 폭. 170dp 2칸에서 74dp */
@@ -400,11 +402,11 @@ internal object CompactLayout {
     private const val FIT = 3f
 
     /**
-     * 고리 지름. 오른쪽 글자 자리를 neededText만큼 남기고, 칸 높이를 넘지 않게.
+     * 고리 지름. 칸 세로 높이를 다 쓰되, 오른쪽 글자 자리를 neededText만큼 남긴다.
      * @param neededText 오른쪽 글자가 최소 크기로 들어가는 폭 (neededTextWidth). 기본은 TEXT_MIN
      */
     fun ringSize(size: DpSize, neededText: Dp = TEXT_MIN): Dp = minOf(
-        RING,
+        RING_MAX,
         size.height - V_PADDING * 2,
         size.width - H_PADDING * 2 - GAP - neededText,
     ).coerceAtLeast(RING_MIN)
@@ -412,14 +414,19 @@ internal object CompactLayout {
     /** 오른쪽 글자(숫자·테더링·시각)가 쓸 수 있는 폭 */
     fun textWidth(size: DpSize, neededText: Dp = TEXT_MIN): Dp = size.width - H_PADDING * 2 - ringSize(size, neededText) - GAP
 
-    /** 고리 선 두께. 고리가 커지면 조금 두껍게 해서 숫자와의 비율을 맞춘다 */
-    fun stroke(ringSize: Dp): Dp = if (ringSize >= 56.dp) 7.dp else 6.dp
+    /** 고리 선 두께. 고리가 커지면 함께 두껍게 해서 고리와 숫자의 비율을 맞춘다 */
+    fun stroke(ringSize: Dp): Dp = when {
+        ringSize >= 80.dp -> 10.dp
+        ringSize >= 56.dp -> 7.dp
+        else -> 6.dp
+    }
 
-    /** 고리 가운데 "59%" 글자 크기. 고리가 크면 한 단계 키운다 */
+    /** 고리 가운데 "59%" 글자 크기. 고리가 크면 한 단계씩 키운다 */
     fun ringValueSp(ringSize: Dp, tight: Boolean): Int = when {
         ringSize < 48.dp -> 10
         ringSize < 60.dp -> if (tight) 11 else 12
-        else -> if (tight) 12 else 13
+        ringSize < 80.dp -> if (tight) 12 else 13
+        else -> if (tight) 15 else 17
     }
 
     /**

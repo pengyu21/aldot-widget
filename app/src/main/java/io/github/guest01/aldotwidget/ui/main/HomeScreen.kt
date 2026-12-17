@@ -148,7 +148,6 @@ fun HomeScreen(
                 Hero(
                     data = snapshot.data,
                     pill = HomeText.dataPill(snapshot.data, period, snapshot.remainDays),
-                    tethering = HomeText.tetheringPill(snapshot.tethering),
                     status = status,
                     onRefresh = onRefresh,
                     onOpenSettings = onOpenSettings,
@@ -186,8 +185,11 @@ fun HomeScreen(
                             showPeriod = false,
                         )
                     } else {
+                        if (snapshot.tethering != null) {
+                            TetheringCard(snapshot.tethering, Modifier.padding(top = 16.dp))
+                        }
                         Row(
-                            Modifier.padding(top = 16.dp).fillMaxWidth().height(IntrinsicSize.Min),
+                            Modifier.padding(top = 12.dp).fillMaxWidth().height(IntrinsicSize.Min),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             QuotaCard(
@@ -259,7 +261,6 @@ private const val MAX_HERO_FONT_SCALE = 1.15f
 private fun Hero(
     data: Quota?,
     pill: String?,
-    tethering: String? = null,
     status: HomeStatus,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -319,17 +320,55 @@ private fun Hero(
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
-                // 테더링(데이터 함께쓰기) 한도가 있는 요금제에만 계기판 아래 한 줄 더
-                if (tethering != null) {
-                    Text(
-                        tethering, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = OnAccentSub, textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .padding(top = 8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.10f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
+                // 테더링 잔량은 아래 카드(TetheringCard)에서 바 형태로 보여 준다
+            }
+        }
+    }
+}
+
+/**
+ * 테더링(데이터 함께쓰기) 잔량: 라벨·남은/전체 수치와 가로 게이지 바.
+ * 요금제에 테더링 한도가 있을 때만 그린다. 바를 채우는 색은 앱의 테마 그래프 색(colors.graph)으로,
+ * 도넛 게이지·회선 그래프와 같은 색이다.
+ */
+@Composable
+private fun TetheringCard(quota: Quota, modifier: Modifier = Modifier) {
+    val colors = AldotTheme.colors
+    val remain = UsageFormat.dataKb(quota.remaining).replace(".0 ", " ")
+    val total = UsageFormat.dataKb(quota.total).replace(".0 ", " ")
+    val ratio = quota.remainingRatio.coerceIn(0f, 1f)
+    // 화면 읽기는 카드 전체를 한 문장으로
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.segment)
+            .clearAndSetSemantics { contentDescription = "테더링 남은 $remain, 전체 $total" }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("테더링", fontSize = 13.sp, color = colors.sub, modifier = Modifier.weight(1f))
+            Text(
+                "$remain / $total", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(colors.line),
+        ) {
+            if (ratio > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(ratio)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colors.graph),
+                )
             }
         }
     }
